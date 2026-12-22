@@ -1,43 +1,42 @@
-# DEDM 0.1.3 · Windows preview
+# DEDM - DE Download Manager
 
-DEDM একটি স্থানীয় ওপেন সোর্স ডাউনলোড ম্যানেজার। নিজের বা অনুমতি পাওয়া মিডিয়া ও ফাইলের জন্য ব্যবহার করুন। এটি IDM-এর সম্পূর্ণ বিকল্প হিসেবে যাচাই করা হয়নি।
+An open-source Windows download manager for files, video and audio. Queue links in batches, schedule transfers, resume supported downloads and send links from Chrome or Edge. Your queue stays on your computer.
 
-## এই পিসিতে
+[Download for Windows x64](https://github.com/ariful668/DEDM/releases/download/v0.1.3/DEDM-0.1.3-Setup-x64.exe) | [Release notes](https://github.com/ariful668/DEDM/releases/tag/v0.1.3) | [Installer details](installer/README.md) | [MIT license](LICENSE)
 
-DEDM.exe চালান। New download থেকে এক লাইনে একটি লিংক দিন। ফরম্যাট বেছে Add to queue চাপুন। Downloads ফোল্ডারের DEDM সাবফোল্ডারে প্রতিটি কাজের আলাদা ফোল্ডার হয়। ডাউনলোডের পাশের ফোল্ডার বাটন দিয়ে সেটি খুলুন। Remove ও Clear finished তালিকা পরিষ্কার করে, ফাইল রেখে দেয়।
+## Install on Windows
 
-## টিমের নতুন পিসিতে
+Version 0.1.3 is an unsigned preview. You need Python 3.12 x64 with the Windows Python Launcher, Microsoft Edge WebView2 Runtime, .NET Framework 4.8 and internet access for dependencies.
 
-1. Windows x64, Python 3.12 x64 ও Python Launcher, .NET Framework 4.x এবং Microsoft Edge WebView2 Runtime লাগবে। অফিসিয়াল সরবরাহকারীর সফটওয়্যার ব্যবহার করুন।
-2. ZIP ফাইলটি ব্যবহারকারীর লেখার অনুমতি আছে এমন স্থানীয় ফোল্ডারে extract করুন। Setup.cmd চালান। ইন্টারনেট সংযোগ লাগবে। এটি .venv-এ লাইব্রেরি ইনস্টল করে এবং Launcher.cs থেকে DEDM.exe তৈরি করে। Windows-এর কোনো নিরাপত্তা সতর্কতা এড়িয়ে যাবেন না।
-3. DEDM.exe চালান। এটি লোকাল লঞ্চার, একা অন্য কম্পিউটারে কপি করলে কাজ করবে না। চালু থাকা অবস্থায় অ্যাপটি সরাবেন না।
+1. Download the installer. Check its SHA-256 with PowerShell before running it.
+2. Run the installer, then launch DEDM. To build from source instead, extract the source into a writable folder, run `Setup.cmd` and open `DEDM.exe`.
+3. Select **New download**. Paste one URL per line. Choose **Direct file** for original files, **Best video** for supported media pages or **Audio only** for MP3. Review the destination and select **Add to queue**.
 
-## Chrome ও Edge
+```powershell
+Get-FileHash .\DEDM-0.1.3-Setup-x64.exe -Algorithm SHA256
+```
 
-1. DEDM-এ Pair browser থেকে Show extension folder বেছে নিন। Chrome-এ chrome://extensions অথবা Edge-এ edge://extensions খুলুন। প্রতিষ্ঠানের বিধি মেনে Developer mode এবং Load unpacked থেকে extension ফোল্ডার বাছুন।
-2. এক্সটেনশনের পপআপে অ্যাপের session code পেস্ট করে Pair চাপুন। ব্রাউজার বা অ্যাপ পুনরায় চালালে আবার পেয়ার করুন। কোড কাউকে দেবেন না।
-3. ভিডিও ট্যাব রিলোড করুন। দৃশ্যমান HTML ভিডিওর ওপরে ↓ DEDM চাপুন। ↓ DEDM · Page দেখালে শুধু পেজের লিংক পাঠানো হবে। বিশেষ প্লেয়ার বা বন্ধ shadow DOM-এ বাটন নাও আসতে পারে। অনুমতি থাকা পেজে এক্সটেনশনের Send current page ব্যবহার করতে পারেন।
-4. অ্যাপে পাঠানো লিংক এবং উৎস যাচাই করে তারপর Add to queue চাপুন। নিজের হাতে বেছে নেওয়া ছাড়া কোনো অচেনা বা অভ্যন্তরীণ নেটওয়ার্কের লিংক ডাউনলোড করবেন না।
+Expected checksum for this installer only
 
-Extension runs on HTTP(S) pages to detect video elements. Limit site access through browser settings where appropriate. It does not read cookies, inspect network traffic or send URLs automatically. A user click offers the selected URL to the paired loopback receiver on 127.0.0.1 port 49683. The app starts the receiver only after Pair browser. A fresh code is created per app session. Do not expose this port. No DEDM cloud account or analytics.
+```text
+c67dc99d511bd46e02ba00f40ab4597b0a4c4b0caa42b4c3c407bb38002a4763
+```
 
-## লগইন করা সাইটে ভিডিও সেভ
+## Connect Chrome or Edge
 
-1. আগের সংস্করণ থাকলে chrome://extensions থেকে DEDM একবার Reload করুন। এরপর লগইন করা প্রোফাইলে ভিডিওর ট্যাব রিলোড করুন। টুলবারে DEDM খুলুন।
-2. **Download with Chrome login** সক্রিয় থাকলে চাপুন। ব্রাউজার ওই সাইটে আপনার বর্তমান সেশন ব্যবহার করে ফাইল চাইবে। ডেস্কটপ অ্যাপ চালানো বা পেয়ার করার প্রয়োজন নেই। ফলাফল ব্রাউজারের Downloads তালিকায় দেখুন। অনুরোধ পাঠালেই ফাইল সেভ হয়েছে ধরে নেবেন না।
-3. **Show site download** দেখালে সাইটের নিজস্ব বাটন বা লিংক খুঁজে পেতে সেটি চাপুন। হাইলাইট করা বাটনটি যাচাই করে পেজে নিজে ক্লিক করুন। এই পদ্ধতিতে সাইটের নিজস্ব অফলাইন সুবিধাও ব্যবহার করা যায়।
-4. প্লেয়ারে ডাউনলোড বন্ধ থাকলে এবং আলাদা লিংক না পেলে সাইটের কাছে অফলাইন সুবিধা সম্পর্কে জানুন।
+1. Choose **Pair browser** and **Show extension folder**. Open `chrome://extensions` or `edge://extensions`, enable Developer mode and select **Load unpacked**. Choose the extension folder.
+2. Enter the session code in the extension popup. Keep it private. Pair again after restarting either app.
+3. Reload a video tab. Use the DEDM overlay or **Send current page**, then review the URL in the desktop app. Only accept trusted links. A page link may not resolve to a downloadable file.
 
-সরাসরি সেভের জন্য মূল পেজে একটিমাত্র স্পষ্ট ভিডিও ডাউনলোড লিংক (HTML download) অথবা ব্রাউজারের কন্ট্রোলসহ একটি ডাউনলোডযোগ্য ভিডিও স্ক্রিনে দৃশ্যমান থাকতে হবে। নিরাপদ পেজের সঙ্গে ফাইলের প্রোটোকল, হোস্ট ও পোর্ট মিলতে হবে। সমর্থিত ফাইলের ধরন MP4, WebM, MOV, M4V ও MKV। এমবেড করা প্লেয়ার থেকে সরাসরি সেভ করা হয় না। পেজে ফাইল বদলে গেলে আবার পপআপ খুলুন।
+The extension detects video elements on HTTP and HTTPS pages. Restrict site access in browser settings if needed. Pairing starts a receiver on `127.0.0.1:49683`. Keep this port local. The desktop app receives links you select and does not inherit your browser login.
 
-এই অপশন কোনো কুকি পড়ে না। ভিডিওর URL বা সেশন ডেস্কটপে পাঠায় না। **Send current page** ও ভিডিওর **↓ DEDM** বাটন দিয়ে ডেস্কটপ কিউতে শুধু লিংক পাঠানো হয়। ডেস্কটপ অ্যাপের অনুরোধে Chrome-এর লগইন থাকে না।
+**Download with Chrome login** lets the browser save a single eligible same-origin video using its current session without pairing. Check the browser's Downloads list for the result. Embedded players are excluded. **Show site download** highlights a site's own download control when available. For restricted players, use the provider's official offline options.
 
-## সমস্যা হলে
+## Troubleshooting
 
-- Local receiver off দেখালে অ্যাপে Pair browser চাপুন। হাত দিয়ে লিংক যোগ করতে পেয়ারিং লাগে না। Browser verified মানে এই সেশনে সংযোগ যাচাই হয়েছে। অ্যাপ বা ব্রাউজার পুনরায় খুললে আবার পেয়ার করুন।
-- ডেস্কটপ 0.1.0 চলমান থাকলে নতুন এক্সটেনশনে কোড সেভ হলেও যাচাই হয়নি লেখা আসতে পারে। তখন একটি অনুমোদিত লিংক পাঠিয়ে অ্যাপের ফর্মে সেটি দেখুন। অ্যাপ পুনরায় খোলার আগে কিউতে সেভ না করা লিংক হারানোর বিষয়টি মনে রাখুন।
-- Failed এন্ট্রিতে Details চাপুন। HTTP 500 মানে সার্ভার অনুরোধে ত্রুটি ফিরিয়েছে। অ্যাপের সঙ্গে ব্রাউজার পেয়ার করলেও ব্রাউজারের লগইন বা কুকি অ্যাপে যায় না।
-- প্লেয়ার nodownload নির্দেশ দিলে, এনক্রিপ্টেড মিডিয়া শনাক্ত হলে বা ভিডিওটি লাইভ ডিভাইস স্ট্রিম হলে ওই ভিডিওতে বাটন লুকানো থাকে। অনুমোদিত অফলাইন কপির জন্য সরবরাহকারীর Download বা Offline সুবিধা দেখুন।
+- **Local receiver off** means browser pairing is inactive. You can still paste URLs manually.
+- For failed jobs, open **Details**. HTTP 500 indicates a server error for that request. Check the source and retry later.
+- Use only content you are authorized to download. An accessible player does not guarantee a downloadable file.
 
 ## Formats and limits
 
