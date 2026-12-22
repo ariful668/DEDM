@@ -4,6 +4,12 @@ An open-source Windows download manager for files, video and audio. Queue links 
 
 [Download for Windows x64](https://github.com/ariful668/DEDM/releases/download/v0.1.3/DEDM-0.1.3-Setup-x64.exe) | [Release notes](https://github.com/ariful668/DEDM/releases/tag/v0.1.3) | [Installer details](installer/README.md) | [MIT license](LICENSE)
 
+## Try DEDM 2.0 Beta 1
+
+[Windows x64 beta installer and SHA-256](https://github.com/ariful668/DEDM/releases/tag/v2.0.0-beta.1) · [Beta guide and benchmark](https://github.com/ariful668/DEDM/blob/v2.0.0-beta.1/README.md)
+
+The beta adds a glass dashboard, video previews in the extension, category filters and media conversion from the command line. Finish downloads and close the previous version before upgrading. The instructions below cover 0.1.3.
+
 ## Install on Windows
 
 Version 0.1.3 is an unsigned preview. You need Python 3.12 x64 with the Windows Python Launcher, Microsoft Edge WebView2 Runtime, .NET Framework 4.8 and internet access for dependencies.
