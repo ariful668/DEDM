@@ -1,0 +1,15 @@
+{
+  "manifest_version": 3,
+  "name": "DEDM • Send video",
+  "version": "0.1.3",
+  "description": "Save supported videos with your browser login or send a public link to DEDM.",
+  "permissions": ["storage", "activeTab"],
+  "host_permissions": ["http://127.0.0.1/*"],
+  "background": { "service_worker": "worker.js" },
+  "action": { "default_popup": "pair.html", "default_title": "DEDM downloads" },
+  "content_scripts": [{
+    "matches": ["https://*/*", "http://*/*"],
+    "js": ["overlay.js"], "all_frames": true, "match_about_blank": true,
+    "run_at": "document_idle"
+  }]
+}

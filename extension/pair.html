@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8"><title>Connect DEDM</title>
+<style>
+  *{box-sizing:border-box}body{width:334px;margin:0;padding:18px 20px;color:#e9f3ff;background:linear-gradient(140deg,#203658,#101d31 75%);font:13px/1.55 system-ui}
+  h2{font-size:18px;color:#83f8db;letter-spacing:1px;margin:0}p{margin:10px 0}
+  form{display:flex;gap:8px}input,button{border-radius:8px;padding:9px 10px;font:inherit}
+  input{min-width:0;flex:1;border:1px solid #516885;color:#fff;background:#0c192e}
+  button{cursor:pointer;background:#83f8db;color:#0c2436;font-weight:650;border:none}
+  #page{width:100%;margin:7px 0;background:#29465d;color:white}
+  #status{color:#83f8db}small{color:#b4c9de;font-size:12px}
+  section{margin:10px 0 16px;border:1px solid #87accf55;border-radius:12px;padding:12px;background:#0d1c314d}
+  button:disabled{cursor:default;opacity:.55}
+  #save-browser,#show-site{width:100%}#show-site{margin-top:8px;background:#29465d;color:white}
+  #access{margin:0 0 9px}#site small{display:block;margin-top:8px}
+  h3{margin:0 0 5px;font-size:14px}#site{border-color:#83f8db55}
+</style>
+<h2>↓ DEDM <small id="version"></small></h2>
+<section id="site">
+  <p id="access" role="status">Checking this tab…</p>
+  <button type="button" id="save-browser" disabled>Download with Chrome login</button>
+  <button type="button" id="show-site" hidden>Show site download</button>
+  <small>Uses this browser profile. No pairing needed. Your login stays in the browser.</small>
+</section>
+<h3>Desktop queue</h3>
+<p>For public links, choose Pair browser in the app and paste the code here.</p>
+<form id="form">
+  <input type="password" id="token" placeholder="Session code" aria-label="Session code" autocomplete="off" required>
+  <button id="save">Pair</button>
+</form>
+<p id="status" role="status">Checking connection…</p>
+<button id="page" disabled>Send current page</button>
+<small>The desktop app receives the URL without your browser login.</small>
+<script src="pair.js"></script></html>
