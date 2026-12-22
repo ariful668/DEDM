@@ -1,21 +1,21 @@
 # DEDM - DE Download Manager
 
-**2.0 beta 2** includes its own Python runtime. The browser popup lists eligible video sources with individual sizes and supports explicit format lookup through a paired desktop app. Finish existing downloads before upgrading. Versions share a local queue.
+**2.0 beta 3** includes its own Python runtime. The browser popup lists eligible video sources with individual sizes and supports explicit format lookup through a paired desktop app. Finish existing downloads before upgrading. Versions share a local queue.
 
 An open-source Windows download manager for files, video and audio. Queue links in batches, schedule transfers, resume supported downloads and send links from Chrome or Edge. Your queue stays on your computer.
 
-[Download for Windows x64](https://github.com/ariful668/DEDM/releases/download/v2.0.0-beta.2/DEDM-2.0.0-beta.2-Setup-x64.exe) | [Release notes](https://github.com/ariful668/DEDM/releases/tag/v2.0.0-beta.2) | [Installer details](installer/README.md) | [MIT license](LICENSE)
+[Download for Windows x64](https://github.com/ariful668/DEDM/releases/download/v2.0.0-beta.3/DEDM-2.0.0-beta.3-Setup-x64.exe) | [Release notes](https://github.com/ariful668/DEDM/releases/tag/v2.0.0-beta.3) | [Installer details](installer/README.md) | [MIT license](LICENSE)
 
 ## Install on Windows
 
-Version 2.0.0-beta.2 is an unsigned preview. The standalone x64 installer works offline with Microsoft Edge WebView2 Runtime and .NET Framework 4.8 installed. You do not need Python or pip. The first video job or conversion downloads FFmpeg from a pinned, SHA-256-verified imageio-ffmpeg wheel on PyPI. Direct files do not need this step.
+Finish active downloads and close previous versions before installing. The standalone x64 installer works offline with Microsoft Edge WebView2 Runtime and .NET Framework 4.8 installed. You do not need Python or pip. The first video job or conversion downloads FFmpeg from a pinned, SHA-256-verified imageio-ffmpeg wheel on PyPI. Direct files do not need this step.
 
 1. Download the installer. Check its SHA-256 with PowerShell before running it.
 2. Run the installer, then launch DEDM. For a source build, install Python 3.12 x64 with the Windows Python Launcher, then extract the source into a writable folder, run `Setup.cmd` and open `DEDM.exe`.
 3. Select **New download**. Paste one URL per line. Choose **Direct file** for original files, **Best video** for supported media pages or **Audio only** for MP3. Review the destination and select **Add to queue**.
 
 ```powershell
-Get-FileHash .\DEDM-2.0.0-beta.2-Setup-x64.exe -Algorithm SHA256
+Get-FileHash .\DEDM-2.0.0-beta.3-Setup-x64.exe -Algorithm SHA256
 ```
 
 Compare the result with the SHA-256 in the release notes before installing.
@@ -29,6 +29,8 @@ Compare the result with the SHA-256 in the release notes before installing.
 The extension detects video elements on HTTP and HTTPS pages. Restrict site access in browser settings if needed. Pairing starts a receiver on `127.0.0.1:49683`. Keep this port local. The desktop app receives links you select and does not inherit your browser login.
 
 Open the extension popup on an eligible, visible same-origin video to see a local frame thumbnail, current pixel dimensions and file size. The popup can request same-origin HEAD metadata for eligible video sources. It does not follow redirects or transfer cookies to the desktop. If the browser cannot capture the frame or the server does not report a reliable size, that detail is omitted or shown as unknown. Eligible native video elements with same-origin source alternatives can list each supported file with its own quality label and size. A file label can come from the page. To limit network traffic, the popup checks the first eight source sizes on open and requests additional sizes when you select those sources. The popup never sends your login to the desktop. When updating, load the new extension folder and reload the video tab.
+
+On a supported public YouTube watch page, click **DEDM · Quality**, select a format, then choose **Review in DEDM**. This uses the public page address without your login. The extension keeps native downloads disabled when the player requests it.
 
 For a public YouTube watch page or Vimeo video, pair the extension, then select **Check formats**. This explicit action sends the canonical page address to DEDM. Results depend on upstream support. A tilde marks estimated sizes, including combined audio and video or estimates based on bitrate and duration. Some formats have no reliable size. Select a format and confirm it in the desktop app before downloading. Recheck after 10 minutes or after inspecting another video. No account cookies are transferred.
 
@@ -47,6 +49,16 @@ For a public YouTube watch page or Vimeo video, pair the extension, then select 
 - Preferences allows 1–4 concurrent jobs. Per-job throttling is approximate, especially with fragmented media. Pause is cooperative. Some processing must finish. Resume depends on server support and valid links. No automatic refresh of expired URLs.
 - Keep the app running for schedules. Saved queue is opt-in under %LOCALAPPDATA%/DEDM/queue.json. URLs containing ? or # are excluded. Other URLs may contain secrets in paths. Keep saving off for sensitive links. File names and partial data remain on disk after removal. No secure storage or guaranteed redaction of downloaded filenames.
 - Some sources require provider support, a separate runtime, login, geographic availability or official offline access. No DRM circumvention, password handling, paywall bypass, cookie capture or automated challenge solving. No universal site guarantee. Video support depends on upstream extractors.
+
+## Browser handoff and appearance (Beta 3)
+
+Use the extension's **Download image with DEDM** or **Download link with DEDM** context menu on public HTTP(S) resources. To review browser downloads, pair first, then enable **Ask DEDM about new file downloads** in the popup. Chrome will request the optional downloads permission. The toggle is session-only. Turn it off before using another download manager.
+
+Use **Capture exclusions** to keep selected file types or domains in Chrome for this session.
+
+Eligible in-progress transfers pause while you review the name, category and optional schedule. **Keep in Chrome** or closing the review resumes Chrome. **Start in DEDM** hands the original URL to the paired app and cancels Chrome's transfer after queue acceptance. For private links or requests that require a session, stay in Chrome. Small downloads can finish before capture. Incognito, dangerous downloads and non-web URLs are excluded. If the popup or extension is interrupted, check Chrome Downloads for paused transfers.
+
+Use **Setup guide** in the sidebar to preview a preset, change theme and accent, adjust density, or enable completion notifications. Only Apply saves the choices.
 
 ## Convert or trim
 

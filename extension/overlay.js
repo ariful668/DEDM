@@ -136,7 +136,7 @@
   chrome.runtime.onMessage?.addListener((message, sender, reply) => {
     if (message.type !== "checkPlayer" || sender.id !== chrome.runtime.id ||
         sender.url !== chrome.runtime.getURL("pair.html") || window !== window.top) return;
-    reply(visiblePlayers().some(unavailable) ? "blocked" : "ok");
+    reply(visiblePlayers().some(v => unavailable(v) && !watchPage(v)) ? "blocked" : "ok");
   });
 
   // The toolbar popup connects to each frame only when the user opens it.
@@ -155,7 +155,7 @@
       details.options = choices.map(choice => ({label:choice.label}));
       choices.slice(0, 8).forEach((choice, index) => mediaSize(choice, index, port, key));
     }
-    port.postMessage({key, details, siteControl: Boolean(control), main: window === window.top, session: target?.kind,
+    port.postMessage({key, details, publicWatch: players.length === 1 && !!watchPage(players[0]), siteControl: Boolean(control), main: window === window.top, session: target?.kind,
       restricted: players.some(v => v.controlsList?.contains("nodownload")),
       unavailable: players.some(unavailable), playable: players.some(v => !unavailable(v))});
     port.onMessage.addListener(msg => {
@@ -205,7 +205,26 @@
       port.postMessage({key, highlighted:true});
     });
   });
+  // Only the top-level watch URL is eligible for anonymous desktop lookup.
+  // Never use a player URL, browser session, or embedded player for this path.
+  function watchPage(video) {
+    if (!/^https:\/\/(?:(?:www|m)\.)?youtube\.com\/watch\?/.test(location.href) ||
+        window !== window.top || video.mediaKeys || encrypted.has(video) || video.srcObject ||
+        !video.isConnected || !rendered(video)) return;
+    const id = new URL(location.href).searchParams.get("v");
+    if (/^[\w-]{11}$/.test(id)) return "https://www.youtube.com/watch?v="+id;
+  }
   function label(video, btn) {
+    if (watchPage(video)) {
+      btn.textContent = "↓ DEDM · Quality";
+      btn.title = "Check public formats using the page address without your login";
+      return;
+    }
+    if (unavailable(video)) {
+      btn.textContent = "ⓘ DEDM";
+      btn.title = "Why is downloading unavailable?";
+      return;
+    }
     const direct = /^https?:\/\//i.test(video.currentSrc);
     btn.textContent = direct ? "↓ DEDM" : "↓ DEDM · Page";
     btn.title = direct ? "Offer this video link to DEDM" :
@@ -219,12 +238,101 @@
     label(video, btn);
     video.addEventListener("encrypted", () => { encrypted.add(video); position(); }, {once:true});
     btn.style.cssText = "cursor:pointer;background:#10223a;color:#79f6d1;border:1px solid #57c6ac;border-radius:8px;padding:7px 12px;font:700 13px system-ui;box-shadow:0 2px 10px #0005";
-    shadow.append(btn);
+    const note = document.createElement("div");
+    note.id = "info";
+    note.setAttribute("role", "status");
+    const explanation = "This player disables downloads. Check the site's Download or Offline option if available.";
+    note.style.cssText = "position:absolute;top:40px;right:0;width:min(226px,70vw);padding:12px 14px;background:#0b182bf5;color:#effaff;border:1px solid #5de4cc66;border-radius:12px;font:500 13px/1.5 system-ui;box-shadow:0 6px 20px #0005";
+    btn.setAttribute("aria-controls", note.id);
+    let request = 0;
+    function showInfo(open) {
+      ++request;
+      note.textContent = explanation;
+      note.hidden = !open;
+      if (open) host.dataset.info = "open";
+      else delete host.dataset.info;
+      if (unavailable(video) || watchPage(video)) btn.setAttribute("aria-expanded", String(open));
+      else btn.removeAttribute("aria-expanded");
+    }
+    async function chooseQuality(url) {
+      const current = request;
+      const valid = () => request === current && watchPage(video) === url;
+      note.textContent = "Checking public formats…";
+      try {
+        const result = await chrome.runtime.sendMessage({type:"formats",url});
+        if (!valid()) return;
+        if (!result?.formats?.length) {
+          note.textContent = result?.error === "Pair in toolbar"
+            ? "In DEDM, click Pair browser. Enter the session code in the DEDM toolbar extension."
+            : result?.error || "No public formats available.";
+          return;
+        }
+        const picker = document.createElement("select");
+        picker.setAttribute("aria-label","Video quality and file size");
+        for (const f of result.formats) {
+          const size = f.bytes ? (f.estimated ? "~" : "") + (f.bytes/1048576).toFixed(1)+" MiB" : "Size unknown";
+          picker.add(new Option(f.label+" · "+size, f.id));
+        }
+        const send = document.createElement("button");
+        send.textContent = "Review in DEDM";
+        picker.style.cssText = "width:100%;margin:10px 0;padding:6px;background:#132944;color:white;border-radius:6px";
+        send.style.cssText = btn.style.cssText;
+        send.onclick = async event => {
+          event.stopPropagation();
+          if (!event.isTrusted || !valid() || send.disabled) return;
+          btn.focus();
+          send.disabled = true;
+          picker.disabled = true;
+          try {
+            const status = await chrome.runtime.sendMessage({type:"select",url,id:picker.value});
+            if (valid()) note.textContent = status;
+          } catch { if (valid()) note.textContent = "Open DEDM and retry."; }
+        };
+        note.textContent = "Public formats · No browser login";
+        note.append(picker,send);
+        host.dataset.info = "formats";
+        if (shadow.activeElement === btn) picker.focus();
+      } catch { if (valid()) note.textContent = "Check pairing and reload the tab."; }
+    }
+    function escape(e) {
+      if (e.key === "Escape" && !note.hidden) {
+        e.stopPropagation();
+        showInfo(false);
+      }
+    }
+    btn.addEventListener("keydown", escape);
+    note.addEventListener("keydown", escape);
+    host.addEventListener("focusout", e => {
+      if (e.relatedTarget !== host && !note.hidden) showInfo(false);
+    });
+    shadow.append(btn, note);
     document.documentElement.append(host);
-    videos.set(video, host);
+    let page;
+    videos.set(video, {host, update() {
+      const url = watchPage(video);
+      const state = url ? "public" : unavailable(video) ? "restricted" : "ready";
+      if (host.dataset.state === state && page === url) return;
+      page = url;
+      host.dataset.state = state;
+      btn.disabled = false;
+      showInfo(false);
+      label(video, btn);
+    }});
     btn.onclick = async e => {
-      if (!e.isTrusted || unavailable(video)) return;
+      if (!e.isTrusted) return;
       e.stopPropagation();
+      const wasRestricted = host.dataset.state === "restricted";
+      position();
+      if (page) {
+        showInfo(note.hidden);
+        if (!note.hidden) chooseQuality(page);
+        return;
+      }
+      if (unavailable(video)) {
+        showInfo(note.hidden);
+        return;
+      }
+      if (wasRestricted || !video.isConnected) return;
       const direct = /^https?:\/\//i.test(video.currentSrc);
       const url = direct ? video.currentSrc : location.href;
       btn.disabled = true;
@@ -236,16 +344,17 @@
     video.addEventListener("loadedmetadata", () => { if (!btn.disabled) label(video, btn); });
   }
   function position() {
-    for (const [video, host] of videos) {
+    for (const [video, {host, update}] of videos) {
       if (!video.isConnected || !host.isConnected) {
         host.remove();
         videos.delete(video);
         continue;
       }
+      update();
       const r = video.getBoundingClientRect();
       const x = Math.min(r.right, innerWidth) - 55, y = Math.max(0, r.top) + 22;
       const visible = r.width >= 190 && r.height >= 105 && r.bottom > y + 20 &&
-        x > 78 && y < innerHeight && !unavailable(video) &&
+        x > 78 && y < innerHeight && !video.mediaKeys && !encrypted.has(video) && !video.srcObject &&
         getComputedStyle(video).visibility !== "hidden" &&
         getComputedStyle(video).opacity !== "0";
       const next = visible
@@ -269,7 +378,7 @@
       }
       schedule();
     });
-    observer.observe(root, {childList:true, subtree:true});
+    observer.observe(root, {childList:true, subtree:true, attributeFilter:["controlslist"]});
     scan(root);
   }
   function scan(root) {

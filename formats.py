@@ -35,8 +35,9 @@ def describe(info):
     formats = [f for f in info.get("formats", []) if not f.get("has_drm") and
                safe_id(f.get("format_id")) and f.get("protocol") in
                ("https", "http", "m3u8_native", "m3u8", "http_dash_segments")]
-    audio = next((f for f in reversed(formats) if f.get("vcodec") == "none"
-                  and f.get("acodec") not in (None, "none")), None)
+    from yt_dlp.utils import get_compatible_ext
+    tracks = [f for f in reversed(formats) if f.get("vcodec") == "none"
+              and f.get("acodec") not in (None, "none")]
     result = []
     for f in reversed(formats):
         codec = f.get("vcodec")
@@ -45,7 +46,13 @@ def describe(info):
         video_only = f.get("acodec") == "none"
         n, approx = size(f, info.get("duration"))
         ident = f["format_id"]
-        if video_only and audio:
+        container = f.get("ext", "")
+        if video_only and tracks:
+            # Prefer a matching audio container, then predict the actual muxer's choice.
+            preferred = {"mp4": ("m4a", "mp4"), "webm": ("webm",)}.get(container, ())
+            audio = next((t for t in tracks if t.get("ext") in preferred), tracks[0])
+            container = get_compatible_ext(vcodecs=[codec], acodecs=[audio["acodec"]],
+                                           vexts=[container], aexts=[audio.get("ext", "")])
             extra, _ = size(audio, info.get("duration"))
             n = n + extra if n and extra else None
             approx = True
@@ -55,8 +62,8 @@ def describe(info):
         label = f"{height}p" if height else str(f.get("resolution") or "Video")
         if fps:
             label += f" {fps} fps"
-        label += f" · {str(codec).split('.')[0]} · {f.get('ext', '')}"
-        if video_only and not audio:
+        label += f" · {str(codec).split('.')[0]} · {container}"
+        if video_only and not tracks:
             label += " · no audio"
         result.append(dict(id=ident, label=label[:120], bytes=n, estimated=bool(n and approx)))
     return dict(title=str(info.get("title", ""))[:180], formats=result)

@@ -50,6 +50,20 @@
   </div>
 </section>
 <h3>Desktop queue</h3>
+<p><label><input type="checkbox" id="capture"> Ask DEDM about new file downloads</label></p>
+<small id="capture-note">Optional for this session. Pauses eligible Chrome transfers for review. Close the prompt to keep downloading in Chrome.</small>
+<details>
+  <summary>Capture exclusions</summary>
+  <form id="exclusions" style="display:grid;gap:6px;margin:8px 0">
+    <small id="rule-help">For this session only. Use commas or spaces. Domains include subdomains and referring sites. Clear both lists and save to reset.</small>
+    <label for="skip-ext">Keep these file types in Chrome</label>
+    <input id="skip-ext" placeholder="pdf, zip, tar.gz" maxlength="512" aria-describedby="rule-help" autocomplete="off" spellcheck="false">
+    <label for="skip-domains">Keep downloads from these domains in Chrome</label>
+    <input id="skip-domains" placeholder="example.org, cdn.example.net" maxlength="2048" aria-describedby="rule-help" autocomplete="off" spellcheck="false">
+    <button id="apply-rules" disabled>Save exclusions</button>
+    <small id="rule-status" role="status"></small>
+  </form>
+</details>
 <p>For public links, choose Pair browser in the app and paste the code here.</p>
 <form id="form">
   <input type="password" id="token" placeholder="Session code" aria-label="Session code" autocomplete="off" required>

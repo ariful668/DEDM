@@ -123,7 +123,7 @@ def main():
         ext = tmp / "extension"
         shutil.copytree(ROOT/"extension", ext)
         # Do not connect to a live user's app on the production port.
-        for f in (ext/"worker.js", ext/"pair.js"):
+        for f in (ext/"worker.js", ext/"pair.js", ext/"capture.js"):
             f.write_text(f.read_text("utf-8-sig").replace(":49683/", f":{server.server_port}/"), "utf8")
         pw = stack.enter_context(sync_playwright())
         ctx = pw.chromium.launch_persistent_context(
@@ -159,9 +159,19 @@ def main():
         video = media.locator("video")
         expect(video).to_have_js_property("videoWidth", 480)
         video.evaluate("v => v.controlsList.add('nodownload')")
-        expect(button).to_be_hidden()
+        expect(button).to_have_attribute("data-state", "restricted")
+        expect(button).to_be_visible()
+        button.click()
+        expect(button).to_have_attribute("data-info", "open")
         assert offers.empty()
-        print("PASS loaded video with nodownload hides the button")
+        media.keyboard.press("Escape")
+        expect(button).not_to_have_attribute("data-info", "open")
+        video.evaluate("v => v.controlsList.remove('nodownload')")
+        expect(button).to_have_attribute("data-state", "ready")
+        button.click()
+        assert offers.get(timeout=5) == url+"fixture.webm"
+        assert offers.empty()
+        print("PASS restricted player shows dismissible info without sending a URL, recovers after change")
 
         for endpoint in ("lesson", "official.webm", "member.webm"):
             try:
@@ -387,6 +397,27 @@ def main():
         assert popup.evaluate("calls.length") == 2
         print("PASS mocked paired format check, URL minimization, explicit selection, restriction recheck")
 
+        # Synthetic watch page, real worker and loopback bridge. No YouTube requests.
+        from unittest.mock import patch
+        popup.evaluate("pairing => chrome.storage.session.set({pairing})", code)
+        watch = ctx.new_page()
+        watch.route("**/*", lambda r: r.fulfill(content_type="text/html", body=
+            '<video width="640" height="360" controlslist="nodownload"></video>'))
+        watch.goto(public_url + "&list=private")
+        badge = watch.locator("[data-dedm-overlay]")
+        expect(badge).to_have_attribute("data-state", "public")
+        with patch("bridge.inspect_page", return_value=dict(title="Test", formats=[
+                dict(id="398+140", label="720p", bytes=1000000, estimated=True)])) as lookup:
+            badge.click()
+            expect(badge).to_have_attribute("data-info", "formats")
+            lookup.assert_called_once_with(public_url)
+            assert offers.empty()
+            watch.keyboard.press("Tab")
+            watch.keyboard.press("Enter")
+            assert offers.get(timeout=5)["selection"] == "398+140"
+            watch.evaluate("document.querySelector('video').dispatchEvent(new Event('encrypted'))")
+            expect(badge).to_be_hidden()
+        print("PASS watch page public metadata, explicit selection, no tracking parameters, encryption guard")
         view = ctx.new_page()
         ui = (ROOT / "view.html").read_text("utf-8-sig").replace(
             "/*APP*/", (ROOT / "view.js").read_text("utf-8-sig"))

@@ -1,4 +1,4 @@
-"""Receive a single user-clicked URL from the paired browser, never start transfers."""
+"""Handle paired browser offers and explicitly confirmed file jobs."""
 import hmac
 import json
 import time
@@ -11,7 +11,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from engine import valid
 
 
-def listen(inbox, port=49683):
+def listen(inbox, port=49683, accept_file=None):
     token = secrets.token_hex(20)
 
     inspection = threading.Lock()
@@ -27,7 +27,7 @@ def listen(inbox, port=49683):
 
         def do_POST(self):
             auth = self.headers.get("Authorization", "")
-            if (self.path not in ("/pair", "/offer", "/formats", "/select") or
+            if (self.path not in ("/pair", "/offer", "/formats", "/select", "/file") or
                     self.headers.get("Host") != f"127.0.0.1:{self.server.server_port}" or
                     not re.fullmatch(r"chrome-extension://[a-p]{32}", self.headers.get("Origin", ""))):
                 self.send_error(403)
@@ -45,6 +45,22 @@ def listen(inbox, port=49683):
                 self.send_error(413)
                 return
             url = self.rfile.read(int(size)).decode("utf8", "replace")
+            if self.path == "/file":
+                if not accept_file:
+                    self.send_error(404)
+                    return
+                try:
+                    result = accept_file(json.loads(url))
+                except (ValueError, RecursionError):
+                    self.send_error(400)
+                    return
+                body = json.dumps(result).encode()
+                self.send_response(200)
+                self.send_header("Content-Type", "application/json")
+                self.send_header("Content-Length", str(len(body)))
+                self.end_headers()
+                self.wfile.write(body)
+                return
             if self.path in ("/formats", "/select"):
                 if not public_page(url):
                     self.send_error(400)

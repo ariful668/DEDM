@@ -186,7 +186,7 @@ async function inspectSite() {
     const restricted = all.some(f => f.restricted);
     const blocked = all.some(f => f.unavailable) && !all.some(f => f.playable);
     const main = all.find(f => f.main);
-    formats.hidden = !canonical || !main || all.some(f => f.unavailable || f.restricted);
+    formats.hidden = !canonical || !main || all.some(f => (f.unavailable || f.restricted) && !f.publicWatch);
     const otherMedia = all.some(f => !f.main && (f.unavailable || f.playable || f.siteControl));
     const canSave = main?.session === "link" || (main?.session === "video" && !otherMedia);
     session = canSave ? main : null;
@@ -200,6 +200,8 @@ async function inspectSite() {
         : "Save the visible video from this site using your current browser session.";
     } else if (selected) {
       hint.textContent = "Review the site's download control and click it on the page. Your browser handles the sign-in.";
+    } else if (main?.publicWatch && !formats.hidden) {
+      hint.textContent = "Check public formats without sending your browser login.";
     } else if (blocked) {
       hint.textContent = (restricted ? "This player disables downloads." : "This player is unavailable to DEDM.") +
         " No separate video download control was detected. Check the provider’s offline options.";
@@ -224,7 +226,7 @@ async function inspectSite() {
     if (session.index >= 8) port.postMessage({probe:session.key, index:session.index});
     renderPreview(session);
   };
-  save.onclick = event => {
+  save.onclick = async event => {
     if (!event.isTrusted || !session || save.disabled || done) return;
     formats.hidden = true;
     pending = true;
@@ -232,6 +234,7 @@ async function inspectSite() {
     show.hidden = true;
     hint.textContent = "Requesting the file in this browser…";
     quality.disabled = true;
+    await chrome.storage.session.set({nativeUntil:Date.now()+5000});
     port.postMessage({save:session.key, index:session.index || 0});
   };
   show.onclick = () => {
@@ -242,3 +245,53 @@ inspectSite().catch(() => {
   document.querySelector("#site").hidden = false;
   document.querySelector("#access").textContent = "Page check unavailable. Reload this tab and try again.";
 });
+
+const capture=document.querySelector("#capture");
+chrome.storage.session.get("capture").then(async state=>{
+  capture.checked=!!state.capture && await chrome.permissions.contains({permissions:["downloads"]});
+});
+capture.onchange=async()=>{
+  try {
+    const enabled=capture.checked && await chrome.permissions.request({permissions:["downloads"]});
+    await chrome.storage.session.set({capture:enabled});
+    capture.checked=enabled;
+  } catch {
+    capture.checked=false;
+    document.querySelector("#capture-note").textContent="Could not update capture. Check browser permissions.";
+  }
+};
+
+const excludeForm=document.querySelector("#exclusions");
+const skipExt=document.querySelector("#skip-ext");
+const skipDomains=document.querySelector("#skip-domains");
+const ruleStatus=document.querySelector("#rule-status");
+const saveRules=document.querySelector("#apply-rules");
+chrome.storage.session.get("exclusions").then(({exclusions})=>{
+  skipExt.value=(exclusions?.extensions||[]).join(", ");
+  skipDomains.value=(exclusions?.domains||[]).join(", ");
+  saveRules.disabled=false;
+}).catch(()=>ruleStatus.textContent="Could not load exclusions. Reopen DEDM.");
+
+function entries(value) {
+  return [...new Set(value.toLowerCase().split(/[,\s]+/).filter(Boolean))];
+}
+excludeForm.onsubmit=async event=>{
+  event.preventDefault();
+  const extensions=entries(skipExt.value).map(ext=>ext.replace(/^\./,""));
+  const domains=entries(skipDomains.value).map(domain=>domain.replace(/\.$/,""));
+  if (extensions.some(ext=>!/^[a-z0-9]+(?:\.[a-z0-9]+)*$/.test(ext))) {
+    ruleStatus.textContent="Invalid file type. Enter extensions such as pdf or tar.gz.";
+    skipExt.focus();return;
+  }
+  if (domains.some(d=>d.length>253 || d.split(".").some(part=>!/^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/.test(part)))) {
+    ruleStatus.textContent="Use plain domain names without paths, protocols or wildcards.";
+    skipDomains.focus();return;
+  }
+  saveRules.disabled=true;
+  try {
+    await chrome.storage.session.set({exclusions:{extensions,domains}});
+    ruleStatus.textContent="Capture exclusions saved for this session.";
+  } catch {
+    ruleStatus.textContent="Could not save exclusions. Reopen DEDM.";
+  } finally { saveRules.disabled=false; }
+};

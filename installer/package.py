@@ -34,7 +34,8 @@ with zipfile.ZipFile(build / "application.zip", "w", zipfile.ZIP_DEFLATED) as ou
             continue
         out.write(file, "runtime/packages/" + rel.as_posix())
     for name in ("DEDM.pyw", "bridge.py", "engine.py", "direct.py", "manager.py", "formats.py",
-                 "dedm_cli.py", "media_tools.py", "convert_ui.py", "view.html", "view.js", "LICENSE", "README.md",
+                 "dedm_cli.py", "media_tools.py", "appearance.js", "appearance.css",
+                 "extension/file.html", "extension/file.js", "extension/capture.js", "convert_ui.py", "view.html", "view.js", "LICENSE", "README.md",
                  "extension/manifest.json", "extension/overlay.js", "extension/pair.html",
                  "extension/pair.js", "extension/worker.js", "installer/windows.lock"):
         out.write(root / name, name)

@@ -45,6 +45,27 @@ class Formats(unittest.TestCase):
                          {"22": (500, False), "137+140": (525, True),
                           "unavailable": (None, False), "approx": (730, True)})
 
+    def test_merged_container(self):
+        video = dict(format_id="398", vcodec="av01.0.05M.08", acodec="none",
+                     protocol="https", height=720, ext="mp4", filesize=100)
+        audio = dict(format_id="251", vcodec="none", acodec="opus",
+                     protocol="https", ext="webm", filesize=30)
+        row, = describe(dict(formats=[video, audio]))["formats"]
+        self.assertTrue(row["label"].endswith("webm"), row)
+        aac = dict(audio, format_id="140", acodec="mp4a.40.2", ext="m4a", filesize=20)
+        row, = describe(dict(formats=[video, aac, audio]))["formats"]
+        self.assertEqual((row["id"], row["bytes"]), ("398+140", 120))
+        self.assertTrue(row["label"].endswith("mp4"), row)
+
+    def test_public_denial(self):
+        from engine import explain
+        error = Exception("HTTP Error 403 https://host/private")
+        reason, hint = explain(error, public=True)
+        self.assertIn("403", reason)
+        self.assertNotIn("Chrome login", hint)
+        self.assertNotIn("private", hint)
+        self.assertIn("Chrome login", explain(error)[1])
+
     def test_review_required(self):
         inbox = queue.Queue()
         server, token = listen(inbox, 0)

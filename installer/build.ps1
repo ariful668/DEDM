@@ -8,8 +8,8 @@ try {
     if ($LASTEXITCODE) { throw "Launcher compilation failed" }
     & py -3.12 -I installer/package.py
     if ($LASTEXITCODE) { throw "Packaging failed" }
-    $exe = Join-Path $out "DEDM-2.0.0-beta.2-Setup-x64.exe"
-    & $compiler /nologo /platform:x64 /target:exe /r:System.Windows.Forms.dll /r:Microsoft.CSharp.dll /r:System.IO.Compression.dll /r:System.IO.Compression.FileSystem.dll "/out:$exe" "/resource:$out\application.zip,application.zip" installer\Setup.cs
+    $exe = Join-Path $out "DEDM-2.0.0-beta.3-Setup-x64.exe"
+    & $compiler /nologo /platform:x64 /target:winexe /r:System.Drawing.dll /r:System.Windows.Forms.dll /r:Microsoft.CSharp.dll /r:System.IO.Compression.dll /r:System.IO.Compression.FileSystem.dll "/out:$exe" "/resource:$out\application.zip,application.zip" installer\Setup.cs
     if ($LASTEXITCODE) { throw "Installer compilation failed" }
     Get-FileHash -LiteralPath $exe -Algorithm SHA256
 } finally {

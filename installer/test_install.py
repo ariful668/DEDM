@@ -16,13 +16,15 @@ with tempfile.TemporaryDirectory() as scratch:
     app = Manager(Path(scratch) / "queue.json")
     html = (ROOT / "view.html").read_text("utf-8-sig").replace(
         "/*APP*/", (ROOT / "view.js").read_text("utf-8-sig"))
+    html = html.replace("</style>", (ROOT/"appearance.css").read_text("utf8") + "</style>")
+    html = html.replace("</script>", "\n" + (ROOT/"appearance.js").read_text("utf8") + "</script>")
     window = webview.create_window("DEDM install test", html=html, js_api=app, hidden=True)
     app._window = window
 
     def check():
         try:
             for _ in range(60):
-                if window.evaluate_js("document.documentElement.dataset.ready") == "true":
+                if window.evaluate_js("document.getElementById('guide') && document.documentElement.dataset.ready") == "true":
                     done.set()
                     break
                 time.sleep(.15)

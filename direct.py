@@ -32,7 +32,7 @@ def safe_name(url):
     return name
 
 
-def fetch(url, folder, limit, emit, connections=8):
+def fetch(url, folder, limit, emit, connections=8, filename=None):
     stop = threading.Event()
     lock = threading.Lock()
     begin = time.monotonic()
@@ -40,7 +40,7 @@ def fetch(url, folder, limit, emit, connections=8):
     marker = folder / ".pause"
     cache = folder / ".segments"
     cache.mkdir(exist_ok=True)
-    dest = folder / safe_name(url)
+    dest = folder / safe_name("https://localhost/" + filename if filename else url)
     if dest.exists():
         raise FileExistsError()
 

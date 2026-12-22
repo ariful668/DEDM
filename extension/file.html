@@ -1,0 +1,18 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><title>DEDM | Download file</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at top right,#204254,transparent 66%),#101628;color:#eaf2ff;font:14px/1.5 system-ui;padding:24px}
+h2,p{margin:0 0 12px}small,label,#meta{color:#b5c8dd}h2 span{color:#83f8db;font-size:13px;float:right}
+input,button,select{font:inherit;border:1px solid #516885;border-radius:10px;padding:9px;background:#141e33;color:inherit}
+input,select{width:100%;margin:4px 0 12px}button{cursor:pointer;padding:10px 14px}button:disabled{opacity:.55}
+#send{background:#83f8db;color:#08212a;font-weight:700}footer,section{display:flex;gap:12px}label{flex:1}
+footer{justify-content:flex-end}#meta{word-break:break-word}#status{color:#ffcca9;min-height:21px}
+</style>
+<h2>Download file <span>DEDM</span></h2>
+<p id="meta"></p>
+<label>File name<input id="name" maxlength="120" autocomplete="off"></label>
+<section><label>Category<select id="category"><option>Images</option><option>Video</option><option>Audio</option><option>Documents</option><option>Archives</option><option>Other</option></select></label>
+<label>Download later (optional)<input id="time" type="datetime-local"></label></section>
+<p><small>Saved under the category in your DEDM download folder. Use Change in DEDM to choose another folder. Keep DEDM open for scheduled jobs.</small></p>
+<p id="notice"></p><p id="status" role="status"></p>
+<footer><button id="keep">Close</button><button id="send" disabled>Start in DEDM</button></footer>
+<script src="file.js"></script></html>

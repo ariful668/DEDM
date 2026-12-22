@@ -1,6 +1,12 @@
 chrome.runtime.onMessage.addListener((message, sender, reply) => {
   const popup = sender.url === chrome.runtime.getURL("pair.html");
-  if ((!sender.tab && !popup) || sender.id !== chrome.runtime.id || !["offer","formats","select"].includes(message.type) || (message.type !== "offer" && !popup)) return;
+  let watch = false;
+  if (!popup && sender.tab && sender.frameId === 0 && sender.url &&
+      /^https:\/\/(?:(?:www|m)\.)?youtube\.com\/watch\?/.test(sender.url)) {
+    const id = new URL(sender.url).searchParams.get("v");
+    watch = /^[\w-]{11}$/.test(id) && message.url === "https://www.youtube.com/watch?v="+id;
+  }
+  if ((!sender.tab && !popup) || sender.id !== chrome.runtime.id || !["offer","formats","select"].includes(message.type) || (message.type !== "offer" && !popup && !watch)) return;
   (async () => {
     const { pairing } = await chrome.storage.session.get("pairing");
     if (!pairing) return "Pair in toolbar";
@@ -23,3 +29,5 @@ chrome.runtime.onMessage.addListener((message, sender, reply) => {
     ()=>reply(message.type==="formats"?{error:"Open DEDM and retry"}:"Open DEDM"));
   return true;
 });
+
+if(typeof importScripts==="function") importScripts("capture.js");

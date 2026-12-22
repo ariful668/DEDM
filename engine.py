@@ -58,7 +58,7 @@ def emit(**data):
     print(json.dumps(data, ensure_ascii=True), flush=True)
 
 
-def explain(error, message=""):
+def explain(error, message="", *, public=False):
     """Only return fixed text. Exception messages can contain private URLs."""
     from urllib.error import HTTPError
     from yt_dlp.networking.exceptions import HTTPError as MediaHTTPError
@@ -69,7 +69,7 @@ def explain(error, message=""):
     while cause is not None and id(cause) not in seen:
         seen.add(id(cause))
         if isinstance(cause, (MediaHTTPError, HTTPError)):
-            return http_problem(cause.status)
+            return http_problem(cause.status, public)
         if isinstance(cause, UnsupportedError):
             return unsupported_page()
         if isinstance(cause, TimeoutError):
@@ -82,7 +82,7 @@ def explain(error, message=""):
     text = re.sub(r"https?://\S+", "", (message + " " + str(error)).lower())
     status = re.search(r"\bhttp (?:error |status )?([45]\d\d)\b", text)
     if status:
-        return http_problem(int(status[1]))
+        return http_problem(int(status[1]), public)
     if "unsupported url" in text or "no video" in text:
         return unsupported_page()
     if "drm" in text:
@@ -107,7 +107,11 @@ def unsupported_page():
                                 "on the video tab to check for the site's own download control.")
 
 
-def http_problem(status):
+def http_problem(status, public=False):
+    if public and status == 403:
+        return "HTTP 403 · Media request denied", (
+            "The provider refused this request. For public videos, Resume or retry refreshes "
+            "the media links for the same selection. If access remains restricted, use the provider's offline option.")
     if status in (401, 403):
         return f"HTTP {status} · Access restricted", (
             "Your sign-in stays in the browser. Try Download with Chrome login in the DEDM extension "
@@ -126,12 +130,10 @@ def http_problem(status):
 def run(job):
     sys.path.insert(0, str(Path(__file__).resolve().parent))
     from formats import safe_id, public_page
-    import yt_dlp
     choice = job.get("selection")
     if choice and (not public_page(job["url"]) or job["profile"] != "Best video" or
                    len(choice.split("+")) > 2 or not all(map(safe_id, choice.split("+")))):
         raise ValueError("Invalid format")
-    from yt_dlp.utils import DownloadCancelled
     folder = Path(job["folder"])
     folder.mkdir(parents=True, exist_ok=True)
     if not valid(job["url"]) or job["profile"] not in PROFILES:
@@ -142,7 +144,7 @@ def run(job):
         from urllib.error import HTTPError
         from direct import fetch
         try:
-            fetch(job["url"], folder, LIMITS[job["limit"]], emit, job.get("connections", 8))
+            fetch(job["url"], folder, LIMITS[job["limit"]], emit, job.get("connections", 8), job.get("name"))
         except HTTPError as exc:
             reason, hint = http_problem(exc.code)
             emit(stage="Failed", reason=reason, hint=hint)
@@ -152,6 +154,9 @@ def run(job):
             else:
                 emit(stage="Failed", reason="Check file link, revision or storage")
         return
+
+    import yt_dlp
+    from yt_dlp.utils import DownloadCancelled
 
     def progress(p):
         if marker.exists():
@@ -196,7 +201,7 @@ def run(job):
         if marker.exists():
             emit(stage="Paused")
         else:
-            reason, hint = explain(exc, log.message)
+            reason, hint = explain(exc, log.message, public=public_page(job["url"]))
             emit(stage="Failed", reason=reason, hint=hint)
         return
     files = [p for p in folder.iterdir() if p.is_file() and p.stat().st_size and

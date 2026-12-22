@@ -10,7 +10,10 @@ def main():
         ctypes.windll.user32.MessageBoxW(0, "DEDM is already running.", "DEDM", 0)
         return
     app = Manager()
-    html = (ROOT/"view.html").read_text("utf-8-sig").replace("/*APP*/", (ROOT/"view.js").read_text("utf-8-sig"))
+    def read(name):
+        return (ROOT / name).read_text("utf-8-sig")
+    html = read("view.html").replace("</style>", read("appearance.css") + "</style>")
+    html = html.replace("/*APP*/", read("view.js") + "\n" + read("appearance.js"))
     window = webview.create_window("DEDM - DE Download Manager", html=html, js_api=app,
                                    width=1210, height=790, min_size=(960, 650),
                                    background_color="#0C1426", text_select=True)

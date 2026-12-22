@@ -86,6 +86,59 @@ class Manager:
             self._connections = min(32, max(1, int(connections)))
             self._persist()
 
+    def appearance(self):
+        with self._lock:
+            try:
+                data = json.loads(self._state.with_name("appearance.json").read_text("utf8"))
+                return data if self._valid_appearance(data) else {}
+            except (OSError, ValueError):
+                return {}
+
+    @staticmethod
+    def _valid_appearance(data):
+        values = {"theme": ("dark", "light", "system"), "accent": ("mint", "sky", "violet", "amber"),
+                  "preset": ("simple", "balanced", "power")}
+        flags = {"compact", "sidebar", "details", "stats", "reduced", "sound", "completion"}
+        return (isinstance(data, dict) and set(data) == set(values) | flags
+                and all(data[k] in allowed for k, allowed in values.items())
+                and all(type(data[k]) is bool for k in flags))
+
+    def save_appearance(self, data):
+        if not self._valid_appearance(data):
+            return False
+        with self._lock:
+            try:
+                dest = self._state.with_name("appearance.json")
+                dest.parent.mkdir(exist_ok=True, parents=True)
+                tmp = dest.with_suffix(".tmp")
+                tmp.write_text(json.dumps(data), "utf8")
+                os.replace(tmp, dest)
+                return True
+            except OSError:
+                return False
+
+    def _accept_file(self, data):
+        from direct import safe_name
+        from urllib.parse import quote
+        if not isinstance(data, dict):
+            return {"error": "Invalid file request."}
+        url, category, name, start = (data.get(k) for k in ("url", "category", "name", "start"))
+        if (category not in ("Images", "Video", "Audio", "Documents", "Archives", "Other")
+                or not isinstance(url, str) or not valid(url) or not isinstance(name, str)
+                or not 1 <= len(name.strip()) <= 255 or type(start) not in (int, float)
+                or not 0 <= start < 32503680000):
+            return {"error": "Invalid file, category or date."}
+        with self._lock:
+            if self._stop.is_set():
+                return {"error": "DEDM is closing."}
+            result = self.enqueue(url, "Direct file", "Unlimited", False, start)
+            if result.get("added"):
+                job = self._jobs[next(reversed(self._jobs))]
+                job["folder"] = str(self._dest / category / job["key"])
+                job["name"] = safe_name("https://localhost/" + quote(name, safe=""))
+                self._persist()
+            return result
+
     def export_media(self, kind, start, duration, compact):
         from convert_ui import export_media
         with self._lock:
@@ -114,7 +167,7 @@ class Manager:
     def pair(self):
         with self._lock:
             if self._server is None:
-                self._server, self._token = listen(self._offers)
+                self._server, self._token = listen(self._offers, accept_file=self._accept_file)
             return self._token
 
     def extension(self):
