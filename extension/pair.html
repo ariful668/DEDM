@@ -14,9 +14,18 @@
   #save-browser,#show-site{width:100%}#show-site{margin-top:8px;background:#29465d;color:white}
   #access{margin:0 0 9px}#site small{display:block;margin-top:8px}
   h3{margin:0 0 5px;font-size:14px}#site{border-color:#83f8db55}
+  #preview:not([hidden]){display:flex;align-items:center;gap:12px;margin-bottom:12px;padding:8px;
+    border-radius:12px;background:linear-gradient(110deg,#84fce31c,#9083ff21);border:1px solid #97fff028}
+  #thumbnail{width:112px;height:64px;object-fit:contain;background:#071427;border-radius:8px}
+  #resolution{font-size:14px;font-variant-numeric:tabular-nums}
+  #site #filesize{display:block;margin-top:2px}
 </style>
 <h2>↓ DEDM <small id="version"></small></h2>
 <section id="site">
+  <div id="preview" hidden>
+    <img id="thumbnail" alt="Current video frame" hidden>
+    <div><strong id="resolution"></strong><small id="filesize" aria-live="polite"></small></div>
+  </div>
   <p id="access" role="status">Checking this tab…</p>
   <button type="button" id="save-browser" disabled>Download with Chrome login</button>
   <button type="button" id="show-site" hidden>Show site download</button>

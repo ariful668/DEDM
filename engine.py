@@ -135,7 +135,7 @@ def run(job):
         sys.path.insert(0, str(Path(__file__).resolve().parent))
         from direct import fetch
         try:
-            fetch(job["url"], folder, LIMITS[job["limit"]], emit)
+            fetch(job["url"], folder, LIMITS[job["limit"]], emit, job.get("connections", 8))
         except HTTPError as exc:
             reason, hint = http_problem(exc.code)
             emit(stage="Failed", reason=reason, hint=hint)

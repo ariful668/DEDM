@@ -49,6 +49,7 @@ class Manager:
         self._stop = threading.Event()
         self._remember = False
         self._limit = 2
+        self._connections = 8
         self._error = ""
         self._dest = Path.home() / "Downloads" / "DEDM"
         if state.exists():
@@ -76,10 +77,11 @@ class Manager:
         except OSError:
             self._error = "Cannot update saved queue. Check local permissions."
 
-    def configure(self, remember, concurrency):
+    def configure(self, remember, concurrency, connections=8):
         with self._lock:
             self._remember = bool(remember)
             self._limit = min(4, max(1, int(concurrency)))
+            self._connections = min(32, max(1, int(connections)))
             self._persist()
 
     def choose(self):
@@ -117,7 +119,7 @@ class Manager:
                 if (url, profile, subs) in known:
                     continue
                 key = uuid.uuid4().hex[:12]
-                self._jobs[key] = dict(key=key, url=url, profile=profile, limit=limit, subs=bool(subs),
+                self._jobs[key] = dict(key=key, connections=self._connections, url=url, profile=profile, limit=limit, subs=bool(subs),
                                        stage="Scheduled" if start > time.time() else "Queued",
                                        start=start, folder=str(self._dest / key))
                 count += 1
@@ -191,7 +193,7 @@ class Manager:
             return dict(rows=rows, active=len(self._active), dest=str(self._dest),
                         pairing=self._server is not None,
                         verified=bool(self._server and self._server.paired.is_set()), limit=self._limit,
-                        remember=self._remember, offers=offers, error=error)
+                        connections=self._connections, remember=self._remember, offers=offers, error=error)
 
     def _run(self):
         while not self._stop.wait(.15):

@@ -49,6 +49,25 @@ document.querySelector("#page").onclick = async () => {
 };
 
 
+function renderPreview(report) {
+  const preview = document.querySelector("#preview");
+  const thumbnail = document.querySelector("#thumbnail");
+  const details = report?.details;
+  preview.hidden = !details;
+  thumbnail.hidden = !details?.image;
+  if (!details) {
+    thumbnail.removeAttribute("src");
+    return;
+  }
+  if (details.image) thumbnail.src = details.image;
+  document.querySelector("#resolution").textContent = details.width + " × " + details.height;
+  const size = document.querySelector("#filesize");
+  const bytes = report.bytes;
+  size.textContent = bytes ? bytes < 1048576 ? (bytes / 1024).toFixed(1) + " KiB" :
+    (bytes / 1048576).toFixed(1) + " MiB" : "Size unknown";
+  size.title = bytes ? bytes + " bytes" : "";
+}
+
 async function inspectSite() {
   const [tab] = await chrome.tabs.query({active:true, currentWindow:true});
   const hint = document.querySelector("#access");
@@ -64,6 +83,14 @@ async function inspectSite() {
   let selected, session, pending = false, done = false;
   port.onMessage.addListener(report => {
     if (done) return;
+    if (report.bytes) {
+      const frame = frames.get(report.key);
+      if (frame?.details) {
+        frame.bytes = report.bytes;
+        if (session === frame) renderPreview(frame);
+      }
+      return;
+    }
     if (report.requested) {
       done = true;
       hint.textContent = "Requested in this browser. Check Downloads for the result.";
@@ -74,6 +101,7 @@ async function inspectSite() {
       return;
     }
     if (report.stale) {
+      renderPreview(null);
       done = true;
       hint.textContent = "The page changed. Reopen DEDM to check again.";
       save.disabled = true;
@@ -91,6 +119,7 @@ async function inspectSite() {
     const otherMedia = all.some(f => !f.main && (f.unavailable || f.playable || f.siteControl));
     const canSave = main?.session === "link" || (main?.session === "video" && !otherMedia);
     session = canSave ? main : null;
+    renderPreview(session);
     save.disabled = !session;
     send.disabled = blocked;
     show.hidden = !selected;
@@ -109,6 +138,7 @@ async function inspectSite() {
   });
   port.onDisconnect.addListener(() => {
     const error = chrome.runtime.lastError;
+    renderPreview(null);
     if (done) return;
     done = true;
     save.disabled = send.disabled = true;

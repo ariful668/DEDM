@@ -33,11 +33,22 @@ with sync_playwright() as pw:
     page.evaluate("() => { for(let i=0;i<44;i++) graph(8+Math.sin(i*.5)*3+Math.sin(i*2)); }")
     for w, h in [(960, 650), (1210, 790), (1440, 900)]:
         page.set_viewport_size(dict(width=w, height=h))
-        assert page.evaluate("""() => ['body','.tools','.item','footer'].every(sel=>{
+        assert page.evaluate("""() => ['body','header','.tools','.item','footer'].every(sel=>{
             const e=document.querySelector(sel);return e.scrollWidth<=e.clientWidth;
         })"""), w
         if len(sys.argv)>1 and w==1210:
             page.screenshot(path=sys.argv[1])
+    for category, count in [("Video", 2), ("Audio", 1), ("Archives", 1), ("Other", 0), ("", 4)]:
+        page.select_option("#category", category)
+        assert page.locator(".item").count() == count
+    for name, category in [("paper.PDF", "Documents"), ("photo.webp", "Images"), ("x.zip.exe", "Other")]:
+        assert page.evaluate("name => categoryOf({name, profile:'Direct file'})", name) == category
+    row = page.locator(".item").first
+    normal_height = row.bounding_box()["height"]
+    page.click("#compact")
+    assert row.bounding_box()["height"] < normal_height
+    page.click("#compact")
+    assert row.bounding_box()["height"] == normal_height
     page.select_option("#sort", "size")
     assert page.locator(".item strong").first.inner_text()=="Alpine Trails.mp4"
     page.keyboard.press("Control+k")
@@ -48,4 +59,4 @@ with sync_playwright() as pw:
     assert page.locator("#add").is_visible()
     assert not errors, errors
     browser.close()
-    print("PASS: 3 viewports, sort, search, shortcuts and 4320p selection")
+    print("PASS: 3 viewports, category filters, compact rows, sort, search, shortcuts and 4320p selection")

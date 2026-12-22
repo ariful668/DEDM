@@ -19,6 +19,15 @@ ROOT = Path(__file__).resolve().parent
 
 
 class Fixture(BaseHTTPRequestHandler):
+    def do_HEAD(self):
+        if self.path != "/member.webm" or self.headers.get("Cookie") != "test_session=yes":
+            self.send_error(405)
+            return
+        self.send_response(200)
+        self.send_header("Content-Type", "video/webm")
+        self.send_header("Content-Length", str(len(self.server.media)))
+        self.end_headers()
+
     def do_GET(self):
         if self.path == "/signed-in":
             self.send_response(302)
@@ -242,10 +251,21 @@ def main():
         media.bring_to_front()
         video = media.locator("video")
         expect(video).to_be_visible()
-        video.evaluate("v => v.src = '/member.webm'")
+        expect(video).to_have_js_property("videoWidth", 480)
+        popup.reload()
+        expect(popup.locator("#filesize")).to_have_text("Size unknown")
+        video.evaluate("""v => new Promise(resolve => {
+          v.addEventListener("loadeddata", () => resolve(true), {once:true});
+          v.src = "/member.webm";
+        })""")
         expect(video).to_have_js_property("videoWidth", 480)
         popup.reload()
         expect(save).to_be_enabled()
+        expect(popup.locator("#resolution")).to_have_text("480 × 270")
+        expect(popup.locator("#thumbnail")).to_be_visible()
+        assert popup.locator("#thumbnail").evaluate("img => img.naturalWidth") == 256
+        expect(popup.locator("#filesize")).to_have_attribute("title", f"{len(site.media)} bytes")
+        print("PASS local thumbnail, dimensions, exact size and unavailable size fallback")
         with media.expect_download() as saved:
             save.click()
         assert saved.value.path().read_bytes() == site.media
@@ -260,6 +280,7 @@ def main():
         popup.reload()
         expect(save).to_be_disabled()
         assert offers.empty()
+        expect(popup.locator("#preview")).to_be_hidden()
         print("PASS download restriction added after popup opened blocks Chrome login action")
 
         view = ctx.new_page()

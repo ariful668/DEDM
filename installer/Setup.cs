@@ -5,7 +5,7 @@ using System.Reflection;
 using System.Windows.Forms;
 
 static class Setup {
-    const string Version = "0.1.3";
+    const string Version = "2.0.0-beta.1";
     static void Run(string exe, string args, string folder) {
         var start = new ProcessStartInfo(exe, args);
         start.WorkingDirectory = folder;

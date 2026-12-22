@@ -1,6 +1,7 @@
 "use strict";
 const $ = id => document.getElementById(id);
 const paths = {
+ rows:"M4 5h16M4 10h16M4 15h16M4 20h16",
  search:"M17 17l5 5M3 10a7 7 0 1 0 14 0 7 7 0 1 0-14 0",
  file:"M6 3h8l5 5v13H6zM14 3v6h5M9 13h7M9 17h5",
  audio:"M9 18V5l11-2v13M9 18a3 3 0 1 1-3-3h3M20 16a3 3 0 1 1-3-3h3",
@@ -50,6 +51,18 @@ function graph(speed){
  const grad=ctx.createLinearGradient(0,10,0,150);
  grad.addColorStop(0,"#79ffdf6b");grad.addColorStop(1,"#79ffdf00");ctx.fillStyle=grad;ctx.fill();
 }
+const fileTypes = {
+ Video: /\.(mp4|m4v|webm|mkv|mov|avi|mpeg|mpg|wmv|flv|ts)$/i,
+ Audio: /\.(mp3|m4a|wav|ogg|flac|aac|opus|wma)$/i,
+ Archives: /\.(zip|7z|tar|gz|tgz|bz2|rar|xz|zst)$/i,
+ Documents: /\.(pdf|docx?|xlsx?|pptx?|txt|md|csv|epub|rtf|odt)$/i,
+ Images: /\.(png|jpe?g|webp|gif|svg|avif|heic|bmp|tiff?)$/i
+};
+function categoryOf(job){
+ if(job.profile==="Audio only")return "Audio";
+ if(job.profile!=="Direct file")return "Video";
+ return Object.keys(fileTypes).find(type=>fileTypes[type].test(job.name||""))||"Other";
+}
 function render(){
  if(!snap)return;
  const rows=snap.rows;
@@ -59,21 +72,24 @@ function render(){
   b.classList.toggle("chosen",i===tab);b.lastChild.textContent=rows.filter(tabs[i][2]).length;
  });
  const term=$("search").value.toLowerCase();
- const visible=rows.filter(tabs[tab][2]).filter(j=>(j.host+" "+(j.name||"")).toLowerCase().includes(term));
+ const category=$("category").value;
+ const filtering=term||category;
+ const visible=rows.filter(tabs[tab][2]).filter(j=>!category||categoryOf(j)===category)
+  .filter(j=>(j.host+" "+(j.name||"")).toLowerCase().includes(term));
  const sort=$("sort").value;
  if(sort==="name")visible.sort((a,b)=>(a.name||a.host).localeCompare(b.name||b.host));
  if(sort==="size")visible.sort((a,b)=>(b.size||b.total||0)-(a.size||a.total||0));
  if(sort==="speed")visible.sort((a,b)=>(b.speed||0)-(a.speed||0));
  document.querySelector(".columns").hidden=!visible.length;
- const hash=JSON.stringify([tab,term,visible]);
+ const hash=JSON.stringify([tab,term,category,visible]);
  if(hash===last)return;last=hash;
  const list=$("list"),scroll=list.scrollTop;
  list.replaceChildren();
  if(!visible.length){
   const empty=elem("div","","empty"),art=elem("div","","art");art.append(icon("download"));
-  empty.append(art,elem("h2",term?"No matches":tab?"No items here":"Ready for your first download"),
-   elem("p",term?"Try a different file name or website.":tab?"Items will appear here as their status changes.":"Add a video link or send one from your browser using the DEDM extension."));
-  if(!term&&!tab){
+  empty.append(art,elem("h2",filtering?"No matches":tab?"No items here":"Ready for your first download"),
+   elem("p",filtering?"Try another category or search term.":tab?"Items will appear here as their status changes.":"Add a video link or send one from your browser using the DEDM extension."));
+  if(!filtering&&!tab){
    const add=elem("button","Add a link","primary");
    add.prepend(icon("plus"));add.onclick=openAdd;empty.append(add);
   }
@@ -144,6 +160,10 @@ async function poll(){
 window.addEventListener("pywebviewready",async()=>{
  api=window.pywebview.api;
  $("new").onclick=openAdd;$("search").oninput=render;$("sort").onchange=render;
+ $("category").onchange=render;
+ $("compact").onclick=()=>{
+  $("compact").setAttribute("aria-pressed",$("list").classList.toggle("compact"));
+ };
  document.addEventListener("keydown",e=>{
   if(!e.ctrlKey||document.querySelector("dialog[open]"))return;
   if(e.key.toLowerCase()==="k"){e.preventDefault();$("search").select()}
@@ -154,14 +174,14 @@ window.addEventListener("pywebviewready",async()=>{
   const time=$("start").value?new Date($("start").value).getTime()/1000:0;
   const res=await api.enqueue($("urls").value,$("profile").value,$("rate").value,$("subs").checked,time);
   if(res.error){$("validation").textContent=res.error;return}
-  $("urls").value="";$("start").value="";$("add").close();tab=0;$("search").value="";
+  $("urls").value="";$("start").value="";$("add").close();tab=0;$("search").value="";$("category").value="";
   show(res.added+" added · "+res.skipped+" duplicates skipped");poll();
  };
  for(const action of ["pause","resume","clear"])$(action).onclick=()=>api.action("",action);
  $("settings").onclick=()=>{
-  $("slots").value=String(snap.limit);$("remember").checked=snap.remember;$("prefs").showModal();
+  $("slots").value=String(snap.limit);$("connections").value=String(snap.connections||8);$("remember").checked=snap.remember;$("prefs").showModal();
  };
- $("save").onclick=async()=>{await api.configure($("remember").checked,Number($("slots").value));$("prefs").close()};
+ $("save").onclick=async()=>{await api.configure($("remember").checked,Number($("slots").value),Number($("connections").value));$("prefs").close()};
  $("choose").onclick=()=>api.choose();$("folder").onclick=()=>api.open_folder("");
  $("showext").onclick=()=>api.extension();
  $("pair").onclick=async()=>{

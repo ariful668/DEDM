@@ -1,28 +1,24 @@
 # DEDM - DE Download Manager
 
-> **2.0 development preview** — Build this branch from source to try the glass dashboard, queue sorting, Ctrl+K search and Ctrl+N for new downloads. Resolution limits range from 360p to 4320p when supported by the source. The installer below still contains 0.1.3. Finish existing transfers first. Partial files created by the older range layout cannot be reused.
+**2.0 beta 1** adds category filters, compact rows, queue sorting, Ctrl+K search, Ctrl+N for new downloads, a media preview and command-line tools. Resolution limits range from 360p to 4320p when supported by the source. Finish existing transfers before upgrading. Old partial range files cannot be reused. The queue and downloads directory are shared between versions.
 
 An open-source Windows download manager for files, video and audio. Queue links in batches, schedule transfers, resume supported downloads and send links from Chrome or Edge. Your queue stays on your computer.
 
-[Download for Windows x64](https://github.com/ariful668/DEDM/releases/download/v0.1.3/DEDM-0.1.3-Setup-x64.exe) | [Release notes](https://github.com/ariful668/DEDM/releases/tag/v0.1.3) | [Installer details](installer/README.md) | [MIT license](LICENSE)
+[Download for Windows x64](https://github.com/ariful668/DEDM/releases/download/v2.0.0-beta.1/DEDM-2.0.0-beta.1-Setup-x64.exe) | [Release notes](https://github.com/ariful668/DEDM/releases/tag/v2.0.0-beta.1) | [Installer details](installer/README.md) | [MIT license](LICENSE)
 
 ## Install on Windows
 
-Version 0.1.3 is an unsigned preview. You need Python 3.12 x64 with the Windows Python Launcher, Microsoft Edge WebView2 Runtime, .NET Framework 4.8 and internet access for dependencies.
+Version 2.0.0-beta.1 is an unsigned preview. You need Python 3.12 x64 with the Windows Python Launcher, Microsoft Edge WebView2 Runtime, .NET Framework 4.8 and internet access for dependencies.
 
 1. Download the installer. Check its SHA-256 with PowerShell before running it.
 2. Run the installer, then launch DEDM. To build from source instead, extract the source into a writable folder, run `Setup.cmd` and open `DEDM.exe`.
 3. Select **New download**. Paste one URL per line. Choose **Direct file** for original files, **Best video** for supported media pages or **Audio only** for MP3. Review the destination and select **Add to queue**.
 
 ```powershell
-Get-FileHash .\DEDM-0.1.3-Setup-x64.exe -Algorithm SHA256
+Get-FileHash .\DEDM-2.0.0-beta.1-Setup-x64.exe -Algorithm SHA256
 ```
 
-Expected checksum for this installer only
-
-```text
-c67dc99d511bd46e02ba00f40ab4597b0a4c4b0caa42b4c3c407bb38002a4763
-```
+Compare the result with the SHA-256 in the release notes before installing.
 
 ## Connect Chrome or Edge
 
@@ -31,6 +27,8 @@ c67dc99d511bd46e02ba00f40ab4597b0a4c4b0caa42b4c3c407bb38002a4763
 3. Reload a video tab. Use the DEDM overlay or **Send current page**, then review the URL in the desktop app. Only accept trusted links. A page link may not resolve to a downloadable file.
 
 The extension detects video elements on HTTP and HTTPS pages. Restrict site access in browser settings if needed. Pairing starts a receiver on `127.0.0.1:49683`. Keep this port local. The desktop app receives links you select and does not inherit your browser login.
+
+Open the extension popup on an eligible, visible same-origin video to see a local frame thumbnail, current pixel dimensions and file size. The popup may make a same-origin HEAD request for the current source. It does not follow redirects or transfer cookies to the desktop. If the browser cannot capture the frame or the server does not report a reliable size, that detail is omitted or shown as unknown. It does not enumerate alternate streaming formats. When updating, load the new extension folder and reload the video tab.
 
 **Download with Chrome login** lets the browser save a single eligible same-origin video using its current session without pairing. Check the browser's Downloads list for the result. Embedded players are excluded. **Show site download** highlights a site's own download control when available. For restricted players, use the provider's official offline options.
 
@@ -43,10 +41,33 @@ The extension detects video elements on HTTP and HTTPS pages. Restrict site acce
 ## Formats and limits
 
 - Best video uses yt-dlp for supported video pages, MP4, HLS and DASH. Resolution caps need format metadata. Audio only exports MP3. EN/BN sidecar subtitles require available tracks. A playlist is limited to one video.
-- Direct file handles original file URLs including PDF and ZIP. Up to four concurrent byte ranges are used when a strong ETag and range support are present. Changed validators stop assembly. Other hosts may restart from zero. Hover over the completed filename for SHA-256. Unsupported filename extensions gain a .download suffix. Treat downloaded files as untrusted.
+- Direct file handles original file URLs including PDF and ZIP. Up to 32 concurrent byte ranges (default 8, configurable for new jobs in Preferences) are used when a strong ETag and range support are present. Changed validators stop assembly. Other hosts may restart from zero. Hover over the completed filename for SHA-256. Unsupported filename extensions gain a .download suffix. Treat downloaded files as untrusted.
 - Preferences allows 1–4 concurrent jobs. Per-job throttling is approximate, especially with fragmented media. Pause is cooperative. Some processing must finish. Resume depends on server support and valid links. No automatic refresh of expired URLs.
 - Keep the app running for schedules. Saved queue is opt-in under %LOCALAPPDATA%/DEDM/queue.json. URLs containing ? or # are excluded. Other URLs may contain secrets in paths. Keep saving off for sensitive links. File names and partial data remain on disk after removal. No secure storage or guaranteed redaction of downloaded filenames.
 - Some sources require provider support, a separate runtime, login, geographic availability or official offline access. No DRM circumvention, password handling, paywall bypass, cookie capture or automated challenge solving. No universal site guarantee. Video support depends on upstream extractors.
+
+## Command line
+
+Run from the installation directory in PowerShell. Provide a direct file URL on standard input. Use an existing destination folder. An optional `--sha256` followed by a trusted 64-digit hex digest rejects mismatches before the result is moved into place. CLI transfers use temporary storage and do not resume across commands.
+
+```powershell
+'https://example.org/file.zip' | .\.venv\Scripts\python.exe dedm_cli.py get --folder "$HOME\Downloads" --connections 8
+.\.venv\Scripts\python.exe dedm_cli.py convert input.mp4 clip.mp4 --start 10 --duration 30 --compact
+.\.venv\Scripts\python.exe dedm_cli.py convert input.mp4 audio.mp3
+```
+
+Use trusted local media only. Compact mode trades quality for a lower target bitrate or higher CRF. Output size depends on the input. Existing files are refused.
+
+## Transfer benchmark
+
+On Windows, [the local fixture](benchmark_server.py) served identical 64 MiB synthetic payloads at 2 MiB/s per response with a strong ETag. Run `python benchmark_server.py` from source. Use a unique URL per trial such as `http://127.0.0.1:18764/dedm-lab-p1.zip`. The data is a repeated byte pattern, not a real archive. Stop the fixture after testing.
+
+| Client | Payload transfer time in seconds | Median MiB/s |
+| --- | --- | --- |
+| Prism 1.4.2 desktop | 4.015 | 15.94 |
+| DEDM 2.0 beta 1 direct engine | 4.000, 4.016, 4.016 | 15.94 |
+
+Measured from first payload response start to last payload write across 16 ranges of 4 MiB each, excluding probes, UI, assembly and verification. All four files matched SHA-256 `281e519df3077b557c6b03f5da83c4e8d397219259615dd7c3308f89cae8f2a6`. One Prism run and three DEDM runs on loopback do not establish a performance advantage or predict internet speed.
 
 ## Local verification
 

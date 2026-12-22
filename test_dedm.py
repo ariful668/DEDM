@@ -103,7 +103,7 @@ class Local(unittest.TestCase):
         folder.mkdir(exist_ok=True)
         marker = folder / ".pause"
         marker.unlink(missing_ok=True)
-        job = dict(folder=str(folder), url=self.url + name, profile=profile,
+        job = dict(folder=str(folder), url=self.url + name, profile=profile, connections=4,
                    limit="1 MiB/s" if stop else "Unlimited", subs=False)
         with subprocess.Popen([sys.executable, "-I", ROOT/"engine.py"], stdin=subprocess.PIPE,
                               stdout=subprocess.PIPE) as p:
@@ -130,6 +130,28 @@ class Local(unittest.TestCase):
         data = self.download("video.mp4", "Direct file")
         self.assertGreaterEqual(len(self.site.offsets), 5)
         self.assertEqual(data.read_bytes(), self.src.read_bytes())
+
+    def test_cli_integrity(self):
+        out = self.path / "cli"
+        out.mkdir()
+        cmd = [sys.executable, ROOT / "dedm_cli.py", "get", "--folder", out,
+               "--connections", "2", "--sha256"]
+        url = (self.url + "video.mp4").encode()
+        target = out / "video.mp4"
+        self.assertNotEqual(subprocess.run(cmd + ["0"*64], input=url, capture_output=True).returncode, 0)
+        self.assertFalse(target.exists())
+        digest = hashlib.sha256(self.src.read_bytes()).hexdigest()
+        subprocess.run(cmd + [digest], input=url, check=True, capture_output=True)
+        self.assertEqual(target.read_bytes(), self.src.read_bytes())
+
+    def test_cli_clip(self):
+        for ext in ["mp4", "mp3"]:
+            out = self.path / ("export." + ext)
+            cmd = [sys.executable, ROOT / "dedm_cli.py", "convert", self.src, out,
+                   "--start", "1", "--duration", "2", "--compact"]
+            subprocess.run(cmd, check=True)
+            subprocess.run([FF, "-v", "error", "-xerror", "-i", out, "-f", "null", "-"], check=True)
+            self.assertNotEqual(subprocess.run(cmd, capture_output=True).returncode, 0)
 
     def test_more_chunks_than_workers(self):
         source = self.path / "large.zip"
@@ -168,7 +190,8 @@ class Local(unittest.TestCase):
         saved = self.path / "queue.json"
         app = Manager(saved)
         app._dest = self.path
-        app.configure(True, 1)
+        app.configure(True, 1, 99)
+        self.assertEqual(app.snapshot()["connections"], 32)
         urls = [self.url+"video.mp4", self.url+"video.mp4?token=private"]
         for count in [2, 0]:
             result = app.enqueue(chr(10).join(urls),"Direct file","Unlimited",False,time.time()+600)

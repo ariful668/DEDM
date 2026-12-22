@@ -72,6 +72,42 @@
     return {element, href:url.href, kind};
   }
 
+  // Only a locally rendered frame goes to the popup. Never forward the URL,
+  // cookies or a poster URL. A tainted canvas simply has no preview.
+  function preview(video) {
+    const width = video.videoWidth, height = video.videoHeight;
+    const result = {width, height};
+    if (video.readyState < 2) return result;
+    try {
+      const canvas = document.createElement("canvas");
+      const scale = Math.min(1, 256 / width, 144 / height);
+      canvas.width = Math.max(1, Math.round(width * scale));
+      canvas.height = Math.max(1, Math.round(height * scale));
+      canvas.getContext("2d").drawImage(video, 0, 0, canvas.width, canvas.height);
+      result.image = canvas.toDataURL("image/jpeg", 0.82);
+    } catch { /* Dimensions remain usable. */ }
+    return result;
+  }
+
+  // Never probe an unused download link. Only check the same-origin file
+  // already playing, without following redirects or reading a response body.
+  async function mediaSize(target, port, key) {
+    try {
+      const response = await fetch(target.href, {
+        method:"HEAD", mode:"same-origin", redirect:"error",
+        referrerPolicy:"no-referrer", signal:AbortSignal.timeout(3000)
+      });
+      const bytes = Number(response.headers.get("Content-Length"));
+      const type = response.headers.get("Content-Type") || "";
+      if (response.status !== 200 || !/^video\//i.test(type) ||
+          response.headers.has("Content-Encoding") ||
+          !Number.isSafeInteger(bytes) || bytes <= 0) return;
+      const current = browserTarget(siteControls(), visiblePlayers());
+      if (current?.element === target.element && current.href === target.href)
+        port.postMessage({key, bytes});
+    } catch { /* HEAD unsupported, blocked or popup closed. */ }
+  }
+
   // The toolbar popup connects to each frame only when the user opens it.
   chrome.runtime.onConnect.addListener(port => {
     if (port.name !== "dedm-site" || port.sender?.id !== chrome.runtime.id ||
@@ -82,7 +118,9 @@
     const target = browserTarget(controls, players);
     let used = false;
     const key = crypto.getRandomValues(new Uint32Array(3)).join("-");
-    port.postMessage({key, siteControl: Boolean(control), main: window === window.top, session: target?.kind,
+    const details = target?.kind === "video" ? preview(target.element) : null;
+    if (details) mediaSize(target, port, key);
+    port.postMessage({key, details, siteControl: Boolean(control), main: window === window.top, session: target?.kind,
       restricted: players.some(v => v.controlsList?.contains("nodownload")),
       unavailable: players.some(unavailable), playable: players.some(v => !unavailable(v))});
     port.onMessage.addListener(msg => {

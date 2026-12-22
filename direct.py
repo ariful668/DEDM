@@ -32,7 +32,7 @@ def safe_name(url):
     return name
 
 
-def fetch(url, folder, limit, emit):
+def fetch(url, folder, limit, emit, connections=8):
     stop = threading.Event()
     lock = threading.Lock()
     begin = time.monotonic()
@@ -110,7 +110,9 @@ def fetch(url, folder, limit, emit):
         total = int(match[1])
         # Let idle workers take another chunk instead of waiting for a slow quarter.
         # Keep both request count and cache file count bounded for large downloads.
-        chunks = min(64, max(4, (total + 4194303) // 4194304))
+        workers = min(32, max(1, int(connections)))
+        target = 4 * 1024 * 1024
+        chunks = min(64, max(4, (total + target - 1) // target))
         width = max(256 * 1024, (total + chunks - 1) // chunks)
         ranges = [(pos, min(pos + width, total) - 1) for pos in range(0, total, width)]
         # Separate partial data across revisions. Do not store URL, ETag or access tokens.
@@ -148,7 +150,7 @@ def fetch(url, folder, limit, emit):
                 stop.set()
                 raise
 
-        with ThreadPoolExecutor(max_workers=4) as pool:
+        with ThreadPoolExecutor(max_workers=workers) as pool:
             list(pool.map(transfer, zip(parts, ranges)))
     elif not parts:
         with request() as single:
