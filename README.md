@@ -2,11 +2,11 @@
 
 An open-source Windows download manager for files, video and audio. Queue links in batches, schedule transfers, resume supported downloads and send links from Chrome or Edge. Your queue stays on your computer.
 
-## DEDM 2.0 Beta 2 for Windows
+## DEDM 2.0 Beta 3 for Windows
 
-[Download standalone Windows x64 installer](https://github.com/ariful668/DEDM/releases/download/v2.0.0-beta.2/DEDM-2.0.0-beta.2-Setup-x64.exe) | [Release notes and SHA-256](https://github.com/ariful668/DEDM/releases/tag/v2.0.0-beta.2) | [Beta guide and source](https://github.com/ariful668/DEDM/tree/v2.0.0-beta.2)
+[Download standalone Windows x64 installer](https://github.com/ariful668/DEDM/releases/download/v2.0.0-beta.3/DEDM-2.0.0-beta.3-Setup-x64.exe) | [Release notes and SHA-256](https://github.com/ariful668/DEDM/releases/tag/v2.0.0-beta.3) | [Beta guide and source](https://github.com/ariful668/DEDM/tree/v2.0.0-beta.3)
 
-The unsigned preview includes Python. Install offline with .NET Framework 4.8 and WebView2 available. The first media operation downloads and verifies FFmpeg. Finish downloads and close previous versions before upgrading. Load the extension from the new installation and reload video tabs.
+Beta 3 adds a setup wizard, a video quality picker with estimated sizes, and optional browser download capture with file and domain exclusions. The unsigned preview includes Python. Install offline with .NET Framework 4.8 and WebView2 available. The first media operation downloads and verifies FFmpeg. Finish downloads and close previous versions before upgrading. Load the extension from the new installation and reload video tabs.
 
 Choose eligible video sources in the browser popup, check supported public formats from the paired app, or convert and trim local files on the desktop. A tilde marks estimated sizes. Some sources do not provide enough data for an estimate.
 
