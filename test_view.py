@@ -1,0 +1,51 @@
+"""Render the desktop view against an offline WebView API fixture."""
+import sys
+from pathlib import Path
+from playwright.sync_api import sync_playwright
+
+root = Path(__file__).resolve().parent
+html = (root / "view.html").read_text("utf-8-sig").replace(
+    "/*APP*/", (root / "view.js").read_text("utf-8-sig"))
+mib = 1024**2
+rows = [
+    dict(name="Northern Lights - Iceland.mp4", profile="Up to 2160p", stage="Downloading",
+         done=420*mib, total=768*mib, speed=12*mib, eta=29),
+    dict(name="Design resources.zip", profile="Direct file", stage="Paused",
+         done=68*mib, total=240*mib),
+    dict(name="Acoustic Sessions.mp3", profile="Audio only", stage="Complete", size=16*mib),
+    dict(name="Alpine Trails.mp4", profile="Best video", stage="Complete", size=924*mib),
+]
+for i, row in enumerate(rows):
+    row.update(key=str(i), host="example.org", limit="Unlimited")
+
+with sync_playwright() as pw:
+    browser = pw.chromium.launch(channel="chromium")
+    page = browser.new_page()
+    errors = []
+    page.on("pageerror", lambda err: errors.append(str(err)))
+    page.set_content(html)
+    page.evaluate("""rows => {
+        window.pywebview={api:{snapshot:()=>({rows,active:1,limit:2,verified:true,
+            dest:'Downloads / DEDM',offers:[]})}};
+        window.dispatchEvent(new Event('pywebviewready'));
+    }""", rows)
+    page.wait_for_selector("html[data-ready]")
+    page.evaluate("() => { for(let i=0;i<44;i++) graph(8+Math.sin(i*.5)*3+Math.sin(i*2)); }")
+    for w, h in [(960, 650), (1210, 790), (1440, 900)]:
+        page.set_viewport_size(dict(width=w, height=h))
+        assert page.evaluate("""() => ['body','.tools','.item','footer'].every(sel=>{
+            const e=document.querySelector(sel);return e.scrollWidth<=e.clientWidth;
+        })"""), w
+        if len(sys.argv)>1 and w==1210:
+            page.screenshot(path=sys.argv[1])
+    page.select_option("#sort", "size")
+    assert page.locator(".item strong").first.inner_text()=="Alpine Trails.mp4"
+    page.keyboard.press("Control+k")
+    page.keyboard.type("resources")
+    assert page.locator(".item").count()==1
+    page.keyboard.press("Control+n")
+    page.select_option("#profile", "Up to 4320p")
+    assert page.locator("#add").is_visible()
+    assert not errors, errors
+    browser.close()
+    print("PASS: 3 viewports, sort, search, shortcuts and 4320p selection")

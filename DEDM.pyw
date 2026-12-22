@@ -11,7 +11,7 @@ def main():
         return
     app = Manager()
     html = (ROOT/"view.html").read_text("utf-8-sig").replace("/*APP*/", (ROOT/"view.js").read_text("utf-8-sig"))
-    window = webview.create_window("DEDM   •   Download Manager", html=html, js_api=app,
+    window = webview.create_window("DEDM - DE Download Manager", html=html, js_api=app,
                                    width=1210, height=790, min_size=(960, 650),
                                    background_color="#0C1426", text_select=True)
     app._window = window

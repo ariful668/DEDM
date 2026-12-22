@@ -1,6 +1,6 @@
 <!doctype html><html lang="en"><head><meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline' 'unsafe-eval'; img-src data:; base-uri 'none'; form-action 'none'">
-<title>DEDM</title>
+<title>DEDM - DE Download Manager</title>
 <style>
 *{box-sizing:border-box} :root{color-scheme:dark;--fg:#f3f6ff;--muted:#abbad4;--line:#ffffff19;--mint:#78f1d6;--glass:linear-gradient(120deg,#e1f0ff12,#d1e6ff06)}
 body{margin:0;height:100vh;overflow:hidden;display:grid;grid-template-columns:210px 1fr;background:radial-gradient(ellipse at 80% -14%,#1c555b 0,transparent 49%),radial-gradient(ellipse at 22% 14%,#313765 0,transparent 46%),linear-gradient(140deg,#101629,#0b1221 70%,#1c1c3b);color:var(--fg);font:14px/1.45 'Segoe UI',sans-serif}
@@ -58,26 +58,77 @@ textarea{resize:vertical;min-height:95px;max-height:210px;white-space:pre;overfl
 #toast{position:fixed;bottom:32px;left:50%;transform:translateX(-50%);padding:13px 20px;background:#223855;border:1px solid #86edd752;border-radius:12px;box-shadow:0 18px 48px #0007;z-index:4}
 [hidden]{display:none!important}
 @media(max-height:690px){main{padding-top:17px}header,.stats{margin-bottom:14px}.stat{padding:12px 16px}.stat strong{font-size:25px}.art{margin-bottom:10px}.tools{padding:10px 15px}}
+/* Aurora glass */
+:root{--line:#d1e6ff20;--mint:#62f2dc;--muted:#afbdd6;--glass:linear-gradient(125deg,#deeeff13,#c4dcff03),#0c142ba6}
+body{background:radial-gradient(ellipse 58% 62% at 95% -8%,#146171,transparent),
+ radial-gradient(ellipse 60% 70% at 18% -15%,#483887,transparent),
+ radial-gradient(ellipse 44% 58% at 106% 105%,#312461,transparent),#070d1d}
+body:before,body:after{content:"";pointer-events:none;position:fixed;z-index:-1;transform:rotate(-26deg);border-radius:50%;filter:blur(16px)}
+body:before{width:110vw;height:48vh;left:9vw;top:-23vh;
+ box-shadow:0 12px 12px #4ef8ff52,0 34px 38px #408aff42,0 75px 90px #884bfc36,inset 0 -12px 36px #4ecfff54}
+body:after{width:110vw;height:45vh;left:-7vw;bottom:-31vh;
+ box-shadow:0 -8px 15px #a475ff9e,0 -32px 60px #6052ff5c,inset 0 12px 42px #508bff80}
+aside{background:#0b112676;padding:29px 14px 18px;overflow:auto}
+.brand{letter-spacing:2px}.logo{transform:rotate(-7deg);box-shadow:0 5px 28px #5cfff442,inset 0 2px 3px #fff9}
+.logo svg{transform:rotate(7deg)}
+.chosen{background:linear-gradient(110deg,#51ffe525,#51cbff08);box-shadow:inset 3px 0 #68f5e1}
+.glass,dialog{border-color:#c3dbff35;box-shadow:inset 0 1px #fff1,0 14px 34px #01061736;backdrop-filter:blur(28px) saturate(135%)}
+.primary{background:linear-gradient(110deg,#91ffdc,#53e1f6);box-shadow:inset 0 1px #fffa,0 5px 24px #32e8db26}
+.primary:hover{background:#aaffed}
+.stat{background:linear-gradient(125deg,#cde6ff1f,#86afef06),#0a132b61;padding:19px}
+.stat:first-child{background:linear-gradient(115deg,#373563ab,#11365177)}
+.stat:nth-child(2) svg{color:#b6a5ff}
+.ring{position:absolute;width:55px;aspect-ratio:1;right:17px;top:50%;transform:translateY(-50%);border-radius:50%;
+ background:conic-gradient(var(--accent,var(--mint)) var(--value,0%),#d2eaff18 0);
+ mask:radial-gradient(circle,transparent 54%,black 56%);filter:drop-shadow(0 0 7px #74f5ed40)}
+#meter{--accent:#bda6ff}
+.stat small{display:inline-block;max-width:calc(100% - 92px);vertical-align:baseline}
+.panel{background:linear-gradient(145deg,#97bcff0b,transparent),#0b132989}
+.tools{padding:14px 18px}.find{position:relative;display:flex;align-items:center;min-width:0}
+.find svg{position:absolute;left:11px;color:var(--muted);width:15px}
+#search{padding-left:33px;width:100%;min-width:110px}
+#search::placeholder{color:var(--muted)}
+#sort{font-size:12px;padding:9px}
+.columns,.item{display:grid;grid-template-columns:36px minmax(0,1.5fr) minmax(119px,1fr) minmax(112px,.8fr) 108px;gap:12px;padding:17px 18px}
+.columns{padding-block:10px;font-size:11px;letter-spacing:1.1px;text-transform:uppercase;color:var(--muted);background:#bbd3ff06;border-bottom:1px solid var(--line)}
+.columns span:first-child{grid-column:span 2}.columns span:last-child{text-align:right}
+.item{font-variant-numeric:tabular-nums}.item:hover{background:#b4d9ff08}
+.item small{display:block;overflow-wrap:anywhere;margin-top:3px}
+.tile{border:1px solid #81ecff23;padding:8px}
+.track{height:6px}.track div{background:linear-gradient(90deg,#9781ff,#47e5ff)}
+.complete .track div{background:var(--mint)}.complete .tile{color:var(--mint)}
+.failed .tile{background:#ff946919;color:#ffb6a4;border-color:#ff946933}
+.downloading .track{box-shadow:0 0 12px #61dcff24}.downloading strong:last-of-type:not([title]){color:#96daff}
+#bridge{display:flex;align-items:center;gap:7px}
+#bridge:before{content:"";width:7px;height:7px;background:#8490aa;border-radius:50%}
+#bridge.ok:before{background:var(--mint);box-shadow:0 0 9px #6bf8e4}
+.empty .primary{margin-top:18px;font-size:13px}
+@media(max-width:1140px){.ring{display:none}.stat small{max-width:none}.tools button{padding:8px}.tools{padding:12px}.tools button svg{display:none}}
+@media(max-width:1020px){body{grid-template-columns:190px 1fr}main{padding-inline:18px}.columns,.item{gap:8px;padding-inline:12px}.tools{gap:5px}}
+@media(max-height:690px){aside{padding-block:16px}.brand{margin-bottom:19px}aside button{padding-block:9px}.stat{padding:12px 16px}}
+@media(prefers-reduced-motion:reduce){button{transition:none}}
 </style></head><body>
 <aside><div class="brand"><span class="logo" data-icon="download"></span>DEDM</div>
 <div class="kicker">Library</div><nav id="nav"></nav><div class="spacer"></div>
 <div class="kicker">Tools</div>
 <button id="pair" data-icon="link">Pair browser</button><button id="folder" data-icon="folder">Open folder</button>
 <button id="settings" data-icon="tune">Preferences</button>
-<div class="small" style="padding:13px 11px 0;border-top:1px solid var(--line);margin-top:12px">DEDM &nbsp; / &nbsp; v0.1.3</div></aside>
+<div class="small" style="padding:13px 11px 0;border-top:1px solid var(--line);margin-top:12px">DEDM &nbsp; / &nbsp; 2.0 preview</div></aside>
 <main><header><div><h1 id="title">All downloads</h1><div class="small" id="subtitle">Local download queue</div></div>
 <div class="spacer"></div><button class="primary" data-icon="plus" id="new">New download</button></header>
 <div class="stats">
 <div class="stat glass"><div class="flex" data-icon="activity">Download speed</div><strong id="speed">0.00</strong><small>MiB/s</small><canvas width="380" height="150" id="graph"></canvas></div>
-<div class="stat glass"><div class="flex" data-icon="download">Active</div><strong id="active">0</strong><small id="capacity">of 2 slots</small></div>
-<div class="stat glass"><div class="flex" data-icon="check">Completed</div><strong id="done">0</strong><small id="size">0 MiB</small></div></div>
-<section class="panel glass"><div class="flex tools"><input type="search" placeholder="Search downloads" id="search"><div class="spacer"></div>
+<div class="stat glass"><div class="flex" data-icon="download">Active</div><div class="ring" id="meter"></div><strong id="active">0</strong><small id="capacity">of 2 slots</small></div>
+<div class="stat glass"><div class="flex" data-icon="check">Completed</div><div class="ring" id="finish"></div><strong id="done">0</strong><small id="size">0 MiB</small></div></div>
+<section class="panel glass"><div class="flex tools"><label class="find" data-icon="search"><input type="search" placeholder="Search downloads" aria-label="Search downloads" id="search"></label>
+<select id="sort" aria-label="Sort downloads"><option value="queue">Queue order</option><option value="name">Name A-Z</option><option value="size">Largest first</option><option value="speed">Fastest first</option></select><div class="spacer"></div>
 <button data-icon="pause" id="pause">Pause all</button><button data-icon="play" id="resume">Resume all</button><button id="clear">Clear finished</button></div>
+<div class="columns" hidden><span>File</span><span>Progress</span><span>Status</span><span>Actions</span></div>
 <div id="list"></div></section><footer><span data-icon="folder"></span><span id="dest"></span><button class="link" id="choose">Change</button><div class="spacer"></div><span id="bridge">Browser disconnected</span></footer></main>
 <dialog id="add"><h2>New download</h2><p>Paste one video, page or direct file URL per line. Only download media you have permission to save.</p>
 <p class="small">Signed in on the site? Use <b>Download with Chrome login</b> in the DEDM extension on that tab. This queue sends requests without your browser login.</p>
 <textarea id="urls" placeholder="https://…" autocomplete="off" spellcheck="false"></textarea>
-<div class="flex"><label>Format<select id="profile"><option>Best video</option><option>Up to 1080p</option><option>Up to 720p</option><option>Up to 480p</option><option>Audio only</option><option>Direct file</option></select></label>
+<div class="flex"><label>Format<select id="profile"><option>Best video</option><option>Up to 4320p</option><option>Up to 2160p</option><option>Up to 1440p</option><option>Up to 1080p</option><option>Up to 720p</option><option>Up to 480p</option><option>Up to 360p</option><option>Audio only</option><option>Direct file</option></select></label>
 <label>Speed limit per job<select id="rate"><option>Unlimited</option><option>1 MiB/s</option><option>5 MiB/s</option><option>10 MiB/s</option></select></label></div>
 <div class="flex"><label>Start time · optional<input type="datetime-local" id="start"></label>
 <label><input type="checkbox" id="subs"> Save EN / BN subtitles if available</label></div>

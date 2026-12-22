@@ -1,5 +1,7 @@
 # DEDM - DE Download Manager
 
+> **2.0 development preview** — Build this branch from source to try the glass dashboard, queue sorting, Ctrl+K search and Ctrl+N for new downloads. Resolution limits range from 360p to 4320p when supported by the source. The installer below still contains 0.1.3. Finish existing transfers first. Partial files created by the older range layout cannot be reused.
+
 An open-source Windows download manager for files, video and audio. Queue links in batches, schedule transfers, resume supported downloads and send links from Chrome or Edge. Your queue stays on your computer.
 
 [Download for Windows x64](https://github.com/ariful668/DEDM/releases/download/v0.1.3/DEDM-0.1.3-Setup-x64.exe) | [Release notes](https://github.com/ariful668/DEDM/releases/tag/v0.1.3) | [Installer details](installer/README.md) | [MIT license](LICENSE)
@@ -48,7 +50,7 @@ The extension detects video elements on HTTP and HTTPS pages. Restrict site acce
 
 ## Local verification
 
-Run from the project directory after setup.
+Run from the project directory after setup. For the optional desktop layout test, run `python test_view.py` in the Playwright environment described below.
 
     .venv\Scripts\python.exe -m unittest -v test_dedm
     node --test test_extension.cjs

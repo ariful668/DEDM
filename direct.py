@@ -108,11 +108,14 @@ def fetch(url, folder, limit, emit):
             raise OSError("Unexpected response")
     if segmented:
         total = int(match[1])
-        width = max(256 * 1024, (total + 3) // 4)
+        # Let idle workers take another chunk instead of waiting for a slow quarter.
+        # Keep both request count and cache file count bounded for large downloads.
+        chunks = min(64, max(4, (total + 4194303) // 4194304))
+        width = max(256 * 1024, (total + chunks - 1) // chunks)
         ranges = [(pos, min(pos + width, total) - 1) for pos in range(0, total, width)]
         # Separate partial data across revisions. Do not store URL, ETag or access tokens.
         prefix = hashlib.sha256(f"{url}\n{tag}\n{total}".encode()).hexdigest()[:32]
-        parts = [cache / f"{prefix}-{i}" for i in range(len(ranges))]
+        parts = [cache / f"{prefix}-{left}-{right}" for left, right in ranges]
         for part, (left, right) in zip(parts, ranges):
             if part.exists():
                 size = part.stat().st_size

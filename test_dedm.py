@@ -12,7 +12,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 import imageio_ffmpeg
 from bridge import listen
-from engine import valid, retainable
+from engine import valid, retainable, selector, PROFILES
 
 ROOT = Path(__file__).resolve().parent
 FF = imageio_ffmpeg.get_ffmpeg_exe()
@@ -61,6 +61,15 @@ class Site(BaseHTTPRequestHandler):
                 self.wfile.write(data)
             except (ConnectionError, OSError):
                 pass
+
+
+class Profiles(unittest.TestCase):
+    def test_resolution_caps_apply_to_both_fallbacks(self):
+        for height in (360, 480, 720, 1080, 1440, 2160, 4320):
+            profile = f"Up to {height}p"
+            self.assertIn(profile, PROFILES)
+            self.assertEqual(selector(profile),
+                             f"bestvideo[height<={height}]+bestaudio/best[height<={height}]")
 
 
 class Local(unittest.TestCase):
@@ -112,7 +121,8 @@ class Local(unittest.TestCase):
         file = folder / events[-1]["name"]
         if profile == "Direct file":
             self.assertEqual(events[-1]["sha256"], hashlib.sha256(file.read_bytes()).hexdigest())
-        subprocess.run([FF, "-v","error","-xerror","-i",file,"-f","null","-"], check=True)
+        if file.suffix != ".zip":
+            subprocess.run([FF, "-v","error","-xerror","-i",file,"-f","null","-"], check=True)
         return file
 
     def test_ranges(self):
@@ -120,6 +130,14 @@ class Local(unittest.TestCase):
         data = self.download("video.mp4", "Direct file")
         self.assertGreaterEqual(len(self.site.offsets), 5)
         self.assertEqual(data.read_bytes(), self.src.read_bytes())
+
+    def test_more_chunks_than_workers(self):
+        source = self.path / "large.zip"
+        source.write_bytes(bytes(range(251)) * 70000)
+        self.site.offsets.clear()
+        result = self.download(source.name, "Direct file")
+        self.assertGreaterEqual(len(self.site.offsets), 6)
+        self.assertEqual(result.read_bytes(), source.read_bytes())
 
     def test_file_resume(self):
         self.download("video.mp4", "Direct file", True)

@@ -1,6 +1,9 @@
 "use strict";
 const $ = id => document.getElementById(id);
 const paths = {
+ search:"M17 17l5 5M3 10a7 7 0 1 0 14 0 7 7 0 1 0-14 0",
+ file:"M6 3h8l5 5v13H6zM14 3v6h5M9 13h7M9 17h5",
+ audio:"M9 18V5l11-2v13M9 18a3 3 0 1 1-3-3h3M20 16a3 3 0 1 1-3-3h3",
  download:"M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5",plus:"M12 4v16M4 12h16",
  activity:"M2 12h5l3-8 4 16 3-8h5",check:"M3 12a9 9 0 1 0 18 0 9 9 0 1 0-18 0m5 0 3 3 5-6",
  play:"M6 4v16l13-8z",pause:"M8 5v14M16 5v14",folder:"M3 5h7l2 3h9v12H3z",
@@ -51,12 +54,17 @@ function render(){
  if(!snap)return;
  const rows=snap.rows;
  $("title").textContent=tabs[tab][0];
- $("subtitle").textContent=rows.length+" items in your library";
+ $("subtitle").textContent=rows.length+(rows.length===1?" item":" items")+" in your library";
  [...$("nav").children].forEach((b,i)=>{
   b.classList.toggle("chosen",i===tab);b.lastChild.textContent=rows.filter(tabs[i][2]).length;
  });
  const term=$("search").value.toLowerCase();
  const visible=rows.filter(tabs[tab][2]).filter(j=>(j.host+" "+(j.name||"")).toLowerCase().includes(term));
+ const sort=$("sort").value;
+ if(sort==="name")visible.sort((a,b)=>(a.name||a.host).localeCompare(b.name||b.host));
+ if(sort==="size")visible.sort((a,b)=>(b.size||b.total||0)-(a.size||a.total||0));
+ if(sort==="speed")visible.sort((a,b)=>(b.speed||0)-(a.speed||0));
+ document.querySelector(".columns").hidden=!visible.length;
  const hash=JSON.stringify([tab,term,visible]);
  if(hash===last)return;last=hash;
  const list=$("list"),scroll=list.scrollTop;
@@ -65,18 +73,26 @@ function render(){
   const empty=elem("div","","empty"),art=elem("div","","art");art.append(icon("download"));
   empty.append(art,elem("h2",term?"No matches":tab?"No items here":"Ready for your first download"),
    elem("p",term?"Try a different file name or website.":tab?"Items will appear here as their status changes.":"Add a video link or send one from your browser using the DEDM extension."));
+  if(!term&&!tab){
+   const add=elem("button","Add a link","primary");
+   add.prepend(icon("plus"));add.onclick=openAdd;empty.append(add);
+  }
   list.append(empty);return;
  }
  for(const j of visible){
-  const row=elem("div","","item"),tile=elem("span","","tile");tile.append(icon("film"));
+  const row=elem("div","","item"),tile=elem("span","","tile");row.classList.add(j.stage.toLowerCase());
+  tile.append(icon(j.profile==="Audio only"?"audio":j.profile==="Direct file"?"file":"film"));
   const desc=elem("div"),name=elem("strong",j.name||j.host);name.title=name.textContent+(j.sha256?" · SHA-256 "+j.sha256:"");
-  desc.append(name,elem("small",j.profile+"  ·  "+j.key.slice(0,5)));
+  desc.append(name,elem("small",j.profile+(j.name?"  ·  "+j.host:"")));
   const complete=j.stage==="Complete",failed=j.stage==="Failed",running=j.stage==="Downloading";
   const pct=complete?100:j.total?Math.min(100,100*(j.done||0)/j.total):0;
   const progress=elem("div"),track=elem("div","","track"),fill=elem("div");fill.style.width=pct+"%";
+  track.setAttribute("role","progressbar");
+  track.setAttribute("aria-label",name.textContent);
+  if(complete||j.total)track.setAttribute("aria-valuenow",Math.round(pct));
   track.append(fill); progress.append(elem("small",complete?mib(j.size):j.total?pct.toFixed(1)+"%  ·  "+mib(j.total):mib(j.done||0)),track);
   const info=elem("div"),label=elem("strong",j.stage,failed?"bad":complete?"ok":"");
-  info.append(label,elem("small",failed?j.reason:running?mib(j.speed||0)+"/s"+(j.eta?" · "+j.eta+"s":""):j.stage==="Scheduled"?new Date(j.start*1000).toLocaleString():j.limit));
+  info.append(label,elem("small",failed?j.reason:running?mib(j.speed||0)+"/s"+(j.eta?" · "+j.eta+"s":""):j.stage==="Scheduled"?new Date(j.start*1000).toLocaleString():complete?"Saved":j.limit));
   if(failed && j.hint){
    const help=elem("button","Details","link");
    help.onclick=()=>{
@@ -111,6 +127,9 @@ async function poll(){
   $("active").textContent=snap.active;$("capacity").textContent="of "+snap.limit+" slots";
   const finished=snap.rows.filter(j=>j.stage==="Complete");
   $("done").textContent=finished.length;$("size").textContent=mib(finished.reduce((n,j)=>n+j.size,0));
+  $("meter").style.setProperty("--value",100*snap.active/snap.limit+"%");
+  $("finish").style.setProperty("--value",100*finished.length/Math.max(1,snap.rows.length)+"%");
+  $("bridge").classList.toggle("ok",!!snap.verified);
   $("bridge").textContent=snap.verified?"Browser verified":snap.pairing?"Waiting for browser":"Local receiver off";
   $("pairStatus").textContent=snap.verified?"Pairing verified for this session.":"Waiting for the browser extension…";
   $("dest").textContent=snap.dest;$("dest").title=snap.dest;
@@ -124,7 +143,12 @@ async function poll(){
 }
 window.addEventListener("pywebviewready",async()=>{
  api=window.pywebview.api;
- $("new").onclick=openAdd;$("search").oninput=render;
+ $("new").onclick=openAdd;$("search").oninput=render;$("sort").onchange=render;
+ document.addEventListener("keydown",e=>{
+  if(!e.ctrlKey||document.querySelector("dialog[open]"))return;
+  if(e.key.toLowerCase()==="k"){e.preventDefault();$("search").select()}
+  if(e.key.toLowerCase()==="n"){e.preventDefault();openAdd()}
+ });
  $("another").onclick=()=>{$("problem").close();openAdd()};
  $("submit").onclick=async()=>{
   const time=$("start").value?new Date($("start").value).getTime()/1000:0;

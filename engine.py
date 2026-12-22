@@ -7,7 +7,8 @@ import sys
 import urllib.parse
 from pathlib import Path
 
-PROFILES = ("Best video", "Up to 1080p", "Up to 720p", "Up to 480p", "Audio only", "Direct file")
+HEIGHTS = {f"Up to {n}p": n for n in (4320, 2160, 1440, 1080, 720, 480, 360)}
+PROFILES = ("Best video", *HEIGHTS, "Audio only", "Direct file")
 LIMITS = {"Unlimited": None, "1 MiB/s": 1048576, "5 MiB/s": 5242880, "10 MiB/s": 10485760}
 
 
@@ -28,7 +29,7 @@ def retainable(url):
 def selector(profile):
     if profile == "Audio only":
         return "bestaudio/best"
-    h = {"Up to 1080p": 1080, "Up to 720p": 720, "Up to 480p": 480}.get(profile)
+    h = HEIGHTS.get(profile)
     limit = f"[height<={h}]" if h else ""
     return f"bestvideo{limit}+bestaudio/best{limit}"
 
