@@ -12,11 +12,11 @@ from engine import valid
 
 
 def convert(source, target, start, duration, compact):
-    import imageio_ffmpeg
+    from media_tools import binary_path
     if not source.is_file() or source.suffix.lower() not in {
             ".mp4", ".mov", ".webm", ".mkv", ".m4a", ".ogg", ".mp3", ".wav", ".flac"}:
         raise ValueError("Unsupported media")
-    cmd = [imageio_ffmpeg.get_ffmpeg_exe(), "-nostdin", "-v", "error", "-xerror",
+    cmd = [str(binary_path()), "-nostdin", "-v", "error", "-xerror",
            "-n", "-protocol_whitelist", "file", "-format_whitelist",
            "mov,matroska,ogg,mp3,wav,flac", "-ss", str(start), "-i", str(source.resolve())]
     if duration is not None:

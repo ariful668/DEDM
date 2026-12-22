@@ -35,8 +35,10 @@ def selector(profile):
 
 
 def ffmpeg_dir():
-    import imageio_ffmpeg
-    binary = Path(imageio_ffmpeg.get_ffmpeg_exe())
+    from media_tools import binary_path
+    binary = binary_path()
+    if binary.name == "ffmpeg.exe":
+        return str(binary.parent)
     folder = Path(sys.prefix) / "dedm-tools" / binary.stem
     folder.mkdir(parents=True, exist_ok=True)
     target = folder / ("ffmpeg.exe" if os.name == "nt" else "ffmpeg")
@@ -122,7 +124,13 @@ def http_problem(status):
 
 
 def run(job):
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    from formats import safe_id, public_page
     import yt_dlp
+    choice = job.get("selection")
+    if choice and (not public_page(job["url"]) or job["profile"] != "Best video" or
+                   len(choice.split("+")) > 2 or not all(map(safe_id, choice.split("+")))):
+        raise ValueError("Invalid format")
     from yt_dlp.utils import DownloadCancelled
     folder = Path(job["folder"])
     folder.mkdir(parents=True, exist_ok=True)
@@ -132,7 +140,6 @@ def run(job):
 
     if job["profile"] == "Direct file":
         from urllib.error import HTTPError
-        sys.path.insert(0, str(Path(__file__).resolve().parent))
         from direct import fetch
         try:
             fetch(job["url"], folder, LIMITS[job["limit"]], emit, job.get("connections", 8))
@@ -172,7 +179,7 @@ def run(job):
                     continuedl=True, overwrites=False, retries=4, fragment_retries=4,
                     socket_timeout=15, concurrent_fragment_downloads=4,
                     skip_unavailable_fragments=False, progress_hooks=[progress],
-                    ratelimit=LIMITS[job["limit"]], format=selector(job["profile"]),
+                    ratelimit=LIMITS[job["limit"]], format=choice or selector(job["profile"]),
                     ffmpeg_location=ffmpeg_dir(), writesubtitles=job["subs"],
                     subtitleslangs=["en", "bn"], writeinfojson=False, cachedir=False)
     if job["profile"] == "Audio only":

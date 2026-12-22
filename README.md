@@ -1,21 +1,21 @@
 # DEDM - DE Download Manager
 
-**2.0 beta 1** adds category filters, compact rows, queue sorting, Ctrl+K search, Ctrl+N for new downloads, a media preview and command-line tools. Resolution limits range from 360p to 4320p when supported by the source. Finish existing transfers before upgrading. Old partial range files cannot be reused. The queue and downloads directory are shared between versions.
+**2.0 beta 2** includes its own Python runtime. The browser popup lists eligible video sources with individual sizes and supports explicit format lookup through a paired desktop app. Finish existing downloads before upgrading. Versions share a local queue.
 
 An open-source Windows download manager for files, video and audio. Queue links in batches, schedule transfers, resume supported downloads and send links from Chrome or Edge. Your queue stays on your computer.
 
-[Download for Windows x64](https://github.com/ariful668/DEDM/releases/download/v2.0.0-beta.1/DEDM-2.0.0-beta.1-Setup-x64.exe) | [Release notes](https://github.com/ariful668/DEDM/releases/tag/v2.0.0-beta.1) | [Installer details](installer/README.md) | [MIT license](LICENSE)
+[Download for Windows x64](https://github.com/ariful668/DEDM/releases/download/v2.0.0-beta.2/DEDM-2.0.0-beta.2-Setup-x64.exe) | [Release notes](https://github.com/ariful668/DEDM/releases/tag/v2.0.0-beta.2) | [Installer details](installer/README.md) | [MIT license](LICENSE)
 
 ## Install on Windows
 
-Version 2.0.0-beta.1 is an unsigned preview. You need Python 3.12 x64 with the Windows Python Launcher, Microsoft Edge WebView2 Runtime, .NET Framework 4.8 and internet access for dependencies.
+Version 2.0.0-beta.2 is an unsigned preview. The standalone x64 installer works offline with Microsoft Edge WebView2 Runtime and .NET Framework 4.8 installed. You do not need Python or pip. The first video job or conversion downloads FFmpeg from a pinned, SHA-256-verified imageio-ffmpeg wheel on PyPI. Direct files do not need this step.
 
 1. Download the installer. Check its SHA-256 with PowerShell before running it.
-2. Run the installer, then launch DEDM. To build from source instead, extract the source into a writable folder, run `Setup.cmd` and open `DEDM.exe`.
+2. Run the installer, then launch DEDM. For a source build, install Python 3.12 x64 with the Windows Python Launcher, then extract the source into a writable folder, run `Setup.cmd` and open `DEDM.exe`.
 3. Select **New download**. Paste one URL per line. Choose **Direct file** for original files, **Best video** for supported media pages or **Audio only** for MP3. Review the destination and select **Add to queue**.
 
 ```powershell
-Get-FileHash .\DEDM-2.0.0-beta.1-Setup-x64.exe -Algorithm SHA256
+Get-FileHash .\DEDM-2.0.0-beta.2-Setup-x64.exe -Algorithm SHA256
 ```
 
 Compare the result with the SHA-256 in the release notes before installing.
@@ -28,7 +28,9 @@ Compare the result with the SHA-256 in the release notes before installing.
 
 The extension detects video elements on HTTP and HTTPS pages. Restrict site access in browser settings if needed. Pairing starts a receiver on `127.0.0.1:49683`. Keep this port local. The desktop app receives links you select and does not inherit your browser login.
 
-Open the extension popup on an eligible, visible same-origin video to see a local frame thumbnail, current pixel dimensions and file size. The popup may make a same-origin HEAD request for the current source. It does not follow redirects or transfer cookies to the desktop. If the browser cannot capture the frame or the server does not report a reliable size, that detail is omitted or shown as unknown. It does not enumerate alternate streaming formats. When updating, load the new extension folder and reload the video tab.
+Open the extension popup on an eligible, visible same-origin video to see a local frame thumbnail, current pixel dimensions and file size. The popup can request same-origin HEAD metadata for eligible video sources. It does not follow redirects or transfer cookies to the desktop. If the browser cannot capture the frame or the server does not report a reliable size, that detail is omitted or shown as unknown. Eligible native video elements with same-origin source alternatives can list each supported file with its own quality label and size. A file label can come from the page. To limit network traffic, the popup checks the first eight source sizes on open and requests additional sizes when you select those sources. The popup never sends your login to the desktop. When updating, load the new extension folder and reload the video tab.
+
+For a public YouTube watch page or Vimeo video, pair the extension, then select **Check formats**. This explicit action sends the canonical page address to DEDM. Results depend on upstream support. A tilde marks estimated sizes, including combined audio and video or estimates based on bitrate and duration. Some formats have no reliable size. Select a format and confirm it in the desktop app before downloading. Recheck after 10 minutes or after inspecting another video. No account cookies are transferred.
 
 **Download with Chrome login** lets the browser save a single eligible same-origin video using its current session without pairing. Check the browser's Downloads list for the result. Embedded players are excluded. **Show site download** highlights a site's own download control when available. For restricted players, use the provider's official offline options.
 
@@ -46,14 +48,18 @@ Open the extension popup on an eligible, visible same-origin video to see a loca
 - Keep the app running for schedules. Saved queue is opt-in under %LOCALAPPDATA%/DEDM/queue.json. URLs containing ? or # are excluded. Other URLs may contain secrets in paths. Keep saving off for sensitive links. File names and partial data remain on disk after removal. No secure storage or guaranteed redaction of downloaded filenames.
 - Some sources require provider support, a separate runtime, login, geographic availability or official offline access. No DRM circumvention, password handling, paywall bypass, cookie capture or automated challenge solving. No universal site guarantee. Video support depends on upstream extractors.
 
+## Convert or trim
+
+Open **Convert or trim** to export trusted local media as MP4 or MP3. Set a start offset and an optional duration in seconds. Choose a new file name. The smaller-file preset trades quality for compression and cannot guarantee a particular output size.
+
 ## Command line
 
-Run from the installation directory in PowerShell. Provide a direct file URL on standard input. Use an existing destination folder. An optional `--sha256` followed by a trusted 64-digit hex digest rejects mismatches before the result is moved into place. CLI transfers use temporary storage and do not resume across commands.
+Run from the standalone installation directory in PowerShell. For a source checkout use the virtual environment instead. Provide a direct file URL on standard input. Use an existing destination folder. An optional `--sha256` followed by a trusted 64-digit hex digest rejects mismatches before the result is moved into place. CLI transfers use temporary storage and do not resume across commands.
 
 ```powershell
-'https://example.org/file.zip' | .\.venv\Scripts\python.exe dedm_cli.py get --folder "$HOME\Downloads" --connections 8
-.\.venv\Scripts\python.exe dedm_cli.py convert input.mp4 clip.mp4 --start 10 --duration 30 --compact
-.\.venv\Scripts\python.exe dedm_cli.py convert input.mp4 audio.mp3
+'https://example.org/file.zip' | .\runtime\python.exe dedm_cli.py get --folder "$HOME\Downloads" --connections 8
+.\runtime\python.exe dedm_cli.py convert input.mp4 clip.mp4 --start 10 --duration 30 --compact
+.\runtime\python.exe dedm_cli.py convert input.mp4 audio.mp3
 ```
 
 Use trusted local media only. Compact mode trades quality for a lower target bitrate or higher CRF. Output size depends on the input. Existing files are refused.
@@ -73,7 +79,7 @@ Measured from first payload response start to last payload write across 16 range
 
 Run from the project directory after setup. For the optional desktop layout test, run `python test_view.py` in the Playwright environment described below.
 
-    .venv\Scripts\python.exe -m unittest -v test_dedm
+    .venv\Scripts\python.exe -m unittest -v test_dedm test_formats test_convert_ui
     node --test test_extension.cjs
 
 Python tests use a temporary local HTTP server and synthetic audio/video. JS tests use a simulated browser environment and need a recent Node.js. For optional browser tests use a separate Python environment with imageio-ffmpeg and Playwright. Run python -m playwright install chromium, then python test_browser.py. The test uses a disposable Chromium profile and local fixture. Chrome pairing was tested on Windows. Edge and setup on a different PC remain unverified.

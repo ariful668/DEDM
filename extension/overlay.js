@@ -89,11 +89,37 @@
     return result;
   }
 
-  // Never probe an unused download link. Only check the same-origin file
-  // already playing, without following redirects or reading a response body.
-  async function mediaSize(target, port, key) {
+  // Only list explicit alternatives of the active native player. A video
+  // with its own src ignores child sources, so ignore them here as well.
+  function variants(target) {
+    const video = target.element;
+    const choices = [{href:target.href, node:video,
+      label:video.videoWidth + " \u00d7 " + video.videoHeight}];
+    if (video.hasAttribute("src")) return choices;
+    const sources = [...video.querySelectorAll(":scope > source[src]")];
+    if (!sources.some(s => s.src === target.href)) return choices;
+    const seen = new Set([target.href]);
+    for (const node of sources) {
+      if (!URL.canParse(node.src) || seen.has(node.src)) continue;
+      seen.add(node.src);
+      const url = new URL(node.src);
+      if (url.origin !== location.origin || !/^https?:$/.test(url.protocol) ||
+          url.username || url.password || !mediaFile.test(url.pathname) ||
+          (node.type && !video.canPlayType(node.type))) continue;
+      const quality = node.getAttribute("label") || node.dataset.quality ||
+        node.dataset.res || node.getAttribute("size") || node.getAttribute("height");
+      const label = /^\d{2,4}p?$/i.test(quality) ? parseInt(quality, 10) + "p" :
+        /^\d{2,5}x\d{2,5}$/i.test(quality) ? quality : "Source " + (choices.length + 1);
+      const format = url.pathname.split(".").pop().toUpperCase();
+      choices.push({href:url.href, node, label:label + " / " + format});
+    }
+    return choices;
+  }
+
+  // No requests for separate site download links, no redirects or response bodies.
+  async function mediaSize(choice, index, port, key) {
     try {
-      const response = await fetch(target.href, {
+      const response = await fetch(choice.href, {
         method:"HEAD", mode:"same-origin", redirect:"error",
         referrerPolicy:"no-referrer", signal:AbortSignal.timeout(3000)
       });
@@ -102,11 +128,16 @@
       if (response.status !== 200 || !/^video\//i.test(type) ||
           response.headers.has("Content-Encoding") ||
           !Number.isSafeInteger(bytes) || bytes <= 0) return;
-      const current = browserTarget(siteControls(), visiblePlayers());
-      if (current?.element === target.element && current.href === target.href)
-        port.postMessage({key, bytes});
+      port.postMessage({key, index, bytes});
     } catch { /* HEAD unsupported, blocked or popup closed. */ }
   }
+
+  // Recheck the top player on each explicit public format action.
+  chrome.runtime.onMessage?.addListener((message, sender, reply) => {
+    if (message.type !== "checkPlayer" || sender.id !== chrome.runtime.id ||
+        sender.url !== chrome.runtime.getURL("pair.html") || window !== window.top) return;
+    reply(visiblePlayers().some(unavailable) ? "blocked" : "ok");
+  });
 
   // The toolbar popup connects to each frame only when the user opens it.
   chrome.runtime.onConnect.addListener(port => {
@@ -119,11 +150,20 @@
     let used = false;
     const key = crypto.getRandomValues(new Uint32Array(3)).join("-");
     const details = target?.kind === "video" ? preview(target.element) : null;
-    if (details) mediaSize(target, port, key);
+    const choices = details ? variants(target) : [];
+    if (details) {
+      details.options = choices.map(choice => ({label:choice.label}));
+      choices.slice(0, 8).forEach((choice, index) => mediaSize(choice, index, port, key));
+    }
     port.postMessage({key, details, siteControl: Boolean(control), main: window === window.top, session: target?.kind,
       restricted: players.some(v => v.controlsList?.contains("nodownload")),
       unavailable: players.some(unavailable), playable: players.some(v => !unavailable(v))});
     port.onMessage.addListener(msg => {
+      if (msg.probe === key && !used && Number.isInteger(msg.index) && msg.index >= 8 &&
+          choices[msg.index] && !choices[msg.index].checked) {
+        choices[msg.index].checked = true;
+        mediaSize(choices[msg.index], msg.index, port, key);
+      }
       if (msg.save === key && target && !used) {
         used = true;
         const current = browserTarget(siteControls(), visiblePlayers());
@@ -136,8 +176,16 @@
         if (target.kind === "link") {
           target.element.click();
         } else {
+          const index = msg.index;
+          const chosen = Number.isInteger(index) && choices[index];
+          const live = variants(current)[index];
+          if (!chosen || !live || chosen.node !== live.node ||
+              chosen.href !== live.href || chosen.label !== live.label) {
+            port.postMessage({key, stale:true});
+            return;
+          }
           const a = document.createElement("a");
-          a.href = target.href;
+          a.href = chosen.href;
           a.download = "";
           a.click();
         }

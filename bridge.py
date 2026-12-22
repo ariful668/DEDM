@@ -1,5 +1,9 @@
 """Receive a single user-clicked URL from the paired browser, never start transfers."""
 import hmac
+import json
+import time
+import subprocess
+from formats import inspect_page, public_page
 import re
 import secrets
 import threading
@@ -9,6 +13,9 @@ from engine import valid
 
 def listen(inbox, port=49683):
     token = secrets.token_hex(20)
+
+    inspection = threading.Lock()
+    choices = {}
 
     class Receiver(BaseHTTPRequestHandler):
         def setup(self):
@@ -20,7 +27,7 @@ def listen(inbox, port=49683):
 
         def do_POST(self):
             auth = self.headers.get("Authorization", "")
-            if (self.path not in ("/pair", "/offer") or
+            if (self.path not in ("/pair", "/offer", "/formats", "/select") or
                     self.headers.get("Host") != f"127.0.0.1:{self.server.server_port}" or
                     not re.fullmatch(r"chrome-extension://[a-p]{32}", self.headers.get("Origin", ""))):
                 self.send_error(403)
@@ -38,6 +45,40 @@ def listen(inbox, port=49683):
                 self.send_error(413)
                 return
             url = self.rfile.read(int(size)).decode("utf8", "replace")
+            if self.path in ("/formats", "/select"):
+                if not public_page(url):
+                    self.send_error(400)
+                    return
+                if not inspection.acquire(blocking=False):
+                    self.send_error(409)
+                    return
+                try:
+                    if self.path == "/formats":
+                        data = inspect_page(url)
+                        choices.clear()
+                        choices.update({(url, f["id"]): (time.monotonic(), f["label"])
+                                        for f in data["formats"]})
+                        body = json.dumps(data).encode()
+                        self.send_response(200)
+                        self.send_header("Content-Type", "application/json")
+                        self.send_header("Cache-Control", "no-store")
+                        self.send_header("Content-Length", str(len(body)))
+                        self.end_headers()
+                        self.wfile.write(body)
+                    else:
+                        ident = self.headers.get("X-DEDM-Format")
+                        item = choices.get((url, ident))
+                        if not item or time.monotonic() - item[0] > 600 or inbox.qsize() >= 20:
+                            self.send_error(409)
+                            return
+                        inbox.put(dict(url=url, selection=ident, label=item[1]))
+                        self.send_response(204)
+                        self.end_headers()
+                except (ValueError, subprocess.SubprocessError):
+                    self.send_error(502)
+                finally:
+                    inspection.release()
+                return
             if not valid(url) or inbox.qsize() >= 20:
                 self.send_error(400)
                 return

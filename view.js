@@ -99,7 +99,7 @@ function render(){
   const row=elem("div","","item"),tile=elem("span","","tile");row.classList.add(j.stage.toLowerCase());
   tile.append(icon(j.profile==="Audio only"?"audio":j.profile==="Direct file"?"file":"film"));
   const desc=elem("div"),name=elem("strong",j.name||j.host);name.title=name.textContent+(j.sha256?" · SHA-256 "+j.sha256:"");
-  desc.append(name,elem("small",j.profile+(j.name?"  ·  "+j.host:"")));
+  desc.append(name,elem("small",(j.selection?"Format "+j.selection:j.profile)+(j.name?"  ·  "+j.host:"")));
   const complete=j.stage==="Complete",failed=j.stage==="Failed",running=j.stage==="Downloading";
   const pct=complete?100:j.total?Math.min(100,100*(j.done||0)/j.total):0;
   const progress=elem("div"),track=elem("div","","track"),fill=elem("div");fill.style.width=pct+"%";
@@ -130,6 +130,17 @@ function render(){
  }
  list.scrollTop=scroll;
 }
+const offers=[];
+let selectedFormat=null;
+$("add").addEventListener("close",()=>{
+ if(selectedFormat){
+  $("urls").value="";
+  $("urls").readOnly=false;
+  $("profile").disabled=false;
+  $("selectedFormat").hidden=true;
+  selectedFormat=null;
+ }
+});
 function openAdd(){
  if(!$("add").open){$("validation").textContent="";$("add").showModal()}
  $("urls").focus();
@@ -150,9 +161,23 @@ async function poll(){
   $("pairStatus").textContent=snap.verified?"Pairing verified for this session.":"Waiting for the browser extension…";
   $("dest").textContent=snap.dest;$("dest").title=snap.dest;
   if(snap.error)show(snap.error);
-  if(snap.offers.length){
-   document.querySelectorAll("dialog[open]:not(#add)").forEach(d=>d.close());
-   $("urls").value=[$("urls").value,...snap.offers].filter(Boolean).join("\n");openAdd();
+  offers.push(...snap.offers);
+  if(offers.length&&!selectedFormat&&!document.querySelector("dialog[open]")){
+   const offer=offers[0];
+   if(typeof offer==="string"){
+    $("urls").value=[$("urls").value,offers.shift()].filter(Boolean).join("\n");
+   }else if(!$("urls").value.trim()){
+    selectedFormat=offers.shift();
+    $("urls").value=offer.url;
+    $("urls").readOnly=true;
+    $("profile").value="Best video";
+    $("profile").disabled=true;
+    $("selectedFormat").textContent="Selected format: "+offer.label;
+    $("selectedFormat").hidden=false;
+   }else{
+    show("Review your pending links before accepting the next format.");
+   }
+   openAdd();
   }
   render();
  } finally {busy=false}
@@ -172,12 +197,30 @@ window.addEventListener("pywebviewready",async()=>{
  $("another").onclick=()=>{$("problem").close();openAdd()};
  $("submit").onclick=async()=>{
   const time=$("start").value?new Date($("start").value).getTime()/1000:0;
-  const res=await api.enqueue($("urls").value,$("profile").value,$("rate").value,$("subs").checked,time);
+  const res=await api.enqueue($("urls").value,$("profile").value,$("rate").value,$("subs").checked,time,selectedFormat?.selection||null);
   if(res.error){$("validation").textContent=res.error;return}
   $("urls").value="";$("start").value="";$("add").close();tab=0;$("search").value="";$("category").value="";
   show(res.added+" added · "+res.skipped+" duplicates skipped");poll();
  };
  for(const action of ["pause","resume","clear"])$(action).onclick=()=>api.action("",action);
+ $("convert").onclick=()=>$("exportMedia").showModal();
+ $("exportStart").onclick=async()=>{
+  const status=$("exportStatus");
+  const start=$("clipStart"), length=$("clipLength");
+  if(!start.reportValidity()||!length.reportValidity())return;
+  const controls=$("exportMedia").querySelectorAll("input,select,#exportStart");
+  controls.forEach(el=>el.disabled=true);
+  status.textContent="Choose a source and a new output name. DEDM will then export the file.";
+  try{
+   status.textContent=await api.export_media($("exportFormat").value,start.valueAsNumber,
+    length.value===""?null:length.valueAsNumber,$("smaller").checked);
+  }catch{
+   status.textContent="Unable to export. Check your installation.";
+  }finally{
+   controls.forEach(el=>el.disabled=false);
+   if(!$("exportMedia").open)show(status.textContent);
+  }
+ };
  $("settings").onclick=()=>{
   $("slots").value=String(snap.limit);$("connections").value=String(snap.connections||8);$("remember").checked=snap.remember;$("prefs").showModal();
  };

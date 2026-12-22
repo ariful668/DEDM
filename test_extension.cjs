@@ -63,3 +63,22 @@ test("pairing required, fixed loopback target, reject credential and non-web URL
   assert.equal(sent[0][1].body,src);assert.equal(sent[0][1].headers.Authorization,"Bearer "+pairing);
   assert.equal(sent[1][1].body,page);
 });
+
+test("only the popup can inspect formats and select a reviewed format",async()=>{
+  let receive;
+  const sent=[];
+  const chrome={runtime:{id,getURL:f=>base+f,onMessage:{addListener:fn=>receive=fn}},
+    storage:{session:{get:async()=>({pairing:"a".repeat(40)})}}};
+  vm.runInNewContext(source("worker"),{chrome,URL,AbortSignal,
+    fetch:async(url,init)=>{sent.push([url,init]);return {ok:true,json:async()=>({formats:[{id:"137+140"}]})}}});
+  const url="https://vimeo.com/123";
+  assert.equal(receive({type:"formats",url},{id,tab:{}},()=>{}),undefined);
+  assert.equal(sent.length,0);
+  const send=message=>new Promise(resolve=>receive(message,{id,url:base+"pair.html"},resolve));
+  assert.equal((await send({type:"formats",url})).formats[0].id,"137+140");
+  assert.equal(await send({type:"select",url,id:"137+140"}),"Sent to DEDM");
+  assert.equal(sent[0][0],"http://127.0.0.1:49683/formats");
+  assert.equal(sent[1][0],"http://127.0.0.1:49683/select");
+  assert.equal(sent[1][1].headers["X-DEDM-Format"],"137+140");
+  assert.equal(sent[1][1].credentials,"omit");
+});

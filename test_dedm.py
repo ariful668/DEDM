@@ -10,12 +10,12 @@ import threading
 import unittest
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
-import imageio_ffmpeg
+from media_tools import binary_path
 from bridge import listen
 from engine import valid, retainable, selector, PROFILES
 
 ROOT = Path(__file__).resolve().parent
-FF = imageio_ffmpeg.get_ffmpeg_exe()
+FF = str(binary_path())
 
 
 class Site(BaseHTTPRequestHandler):

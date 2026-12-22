@@ -49,23 +49,90 @@ document.querySelector("#page").onclick = async () => {
 };
 
 
+function sizeText(bytes) {
+  if (!bytes) return "Size unknown";
+  return bytes < 1048576 ? (bytes / 1024).toFixed(1) + " KiB" :
+    (bytes / 1048576).toFixed(1) + " MiB";
+}
+
+const quality = document.querySelector("#quality");
 function renderPreview(report) {
   const preview = document.querySelector("#preview");
   const thumbnail = document.querySelector("#thumbnail");
   const details = report?.details;
   preview.hidden = !details;
+  document.querySelector("#variants").hidden = !details || details.options.length < 2;
   thumbnail.hidden = !details?.image;
   if (!details) {
     thumbnail.removeAttribute("src");
     return;
   }
   if (details.image) thumbnail.src = details.image;
-  document.querySelector("#resolution").textContent = details.width + " × " + details.height;
+  const index = report.index || 0;
+  quality.replaceChildren(...details.options.map((item, i) =>
+    new Option(item.label + (i ? "" : " (current)") + " - " + sizeText(item.bytes), i)));
+  quality.selectedIndex = index;
+  const {label, bytes} = details.options[index];
+  document.querySelector("#resolution").textContent = label;
   const size = document.querySelector("#filesize");
-  const bytes = report.bytes;
-  size.textContent = bytes ? bytes < 1048576 ? (bytes / 1024).toFixed(1) + " KiB" :
-    (bytes / 1048576).toFixed(1) + " MiB" : "Size unknown";
+  size.textContent = sizeText(bytes);
   size.title = bytes ? bytes + " bytes" : "";
+}
+
+function publicVideo(raw) {
+  const url = new URL(raw);
+  if (url.protocol !== "https:" || url.port || url.username || url.password) return;
+  const host = url.hostname;
+  if (host === "vimeo.com" && /^\/\d+$/.test(url.pathname))
+    return url.origin + url.pathname;
+  let id;
+  if (host === "youtu.be") id = url.pathname.slice(1);
+  if (["www.youtube.com","youtube.com","m.youtube.com"].includes(host) && url.pathname === "/watch")
+    id = url.searchParams.get("v");
+  if (id && /^[A-Za-z0-9_-]{11}$/.test(id)) return "https://www.youtube.com/watch?v=" + id;
+}
+
+function setupFormats(tab, url) {
+  const panel = document.querySelector("#formats");
+  const hint = document.querySelector("#format-status");
+  const inspect = document.querySelector("#inspect");
+  const choose = document.querySelector("#choose-format");
+  const picker = document.querySelector("#public-quality");
+  let busy = false;
+  async function request(event, type) {
+    if (!event.isTrusted || busy || panel.hidden) return;
+    busy = inspect.disabled = choose.disabled = picker.disabled = true;
+    try {
+      const [active] = await chrome.tabs.query({active:true, currentWindow:true});
+      if (active?.id !== tab.id || publicVideo(active.url) !== url || panel.hidden ||
+          await chrome.tabs.sendMessage(tab.id, {type:"checkPlayer"}, {frameId:0}) !== "ok") {
+        hint.textContent = "Player or page changed. Reopen DEDM.";
+        return;
+      }
+      if (panel.hidden) return;
+      if (type === "select") {
+        hint.textContent = await chrome.runtime.sendMessage({type, url, id:picker.value});
+        return;
+      }
+      hint.textContent = "Checking formats in DEDM...";
+      const result = await chrome.runtime.sendMessage({type, url});
+      if (!result?.formats?.length) {
+        hint.textContent = result?.error || "No public formats found. Check pairing.";
+        return;
+      }
+      picker.replaceChildren(...result.formats.map(f => new Option(
+        f.label + " - " + (f.estimated && f.bytes ? "~" : "") + sizeText(f.bytes), f.id)));
+      hint.textContent = result.title || "Choose a format";
+      document.querySelector("#format-choices").hidden = false;
+      inspect.hidden = true;
+    } catch {
+      hint.textContent = "Check desktop pairing and reopen DEDM.";
+    } finally {
+      busy = inspect.disabled = choose.disabled = picker.disabled = false;
+    }
+  }
+  inspect.onclick = event => request(event, "formats");
+  choose.onclick = event => request(event, "select");
 }
 
 async function inspectSite() {
@@ -80,13 +147,16 @@ async function inspectSite() {
   const send = document.querySelector("#page");
   const port = chrome.tabs.connect(tab.id, {name:"dedm-site"});
   const frames = new Map();
+  const canonical = publicVideo(tab.url);
+  const formats = document.querySelector("#formats");
+  if (canonical) setupFormats(tab, canonical);
   let selected, session, pending = false, done = false;
   port.onMessage.addListener(report => {
     if (done) return;
     if (report.bytes) {
       const frame = frames.get(report.key);
       if (frame?.details) {
-        frame.bytes = report.bytes;
+        frame.details.options[report.index].bytes = report.bytes;
         if (session === frame) renderPreview(frame);
       }
       return;
@@ -116,6 +186,7 @@ async function inspectSite() {
     const restricted = all.some(f => f.restricted);
     const blocked = all.some(f => f.unavailable) && !all.some(f => f.playable);
     const main = all.find(f => f.main);
+    formats.hidden = !canonical || !main || all.some(f => f.unavailable || f.restricted);
     const otherMedia = all.some(f => !f.main && (f.unavailable || f.playable || f.siteControl));
     const canSave = main?.session === "link" || (main?.session === "video" && !otherMedia);
     session = canSave ? main : null;
@@ -137,6 +208,7 @@ async function inspectSite() {
     }
   });
   port.onDisconnect.addListener(() => {
+    formats.hidden = true;
     const error = chrome.runtime.lastError;
     renderPreview(null);
     if (done) return;
@@ -146,13 +218,21 @@ async function inspectSite() {
     hint.textContent = error ? "Reload this video tab to enable the DEDM page check."
       : "The page changed. Reopen DEDM to check again.";
   });
+  quality.onchange = () => {
+    if (!session?.details || pending || done) return;
+    session.index = quality.selectedIndex;
+    if (session.index >= 8) port.postMessage({probe:session.key, index:session.index});
+    renderPreview(session);
+  };
   save.onclick = event => {
     if (!event.isTrusted || !session || save.disabled || done) return;
+    formats.hidden = true;
     pending = true;
     save.disabled = send.disabled = true;
     show.hidden = true;
     hint.textContent = "Requesting the file in this browser…";
-    port.postMessage({save:session.key});
+    quality.disabled = true;
+    port.postMessage({save:session.key, index:session.index || 0});
   };
   show.onclick = () => {
     if (selected) port.postMessage({show:selected.key});

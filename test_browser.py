@@ -20,6 +20,12 @@ ROOT = Path(__file__).resolve().parent
 
 class Fixture(BaseHTTPRequestHandler):
     def do_HEAD(self):
+        if self.path.split("?")[0] == "/variant.webm":
+            self.send_response(200)
+            self.send_header("Content-Type", "video/webm")
+            self.send_header("Content-Length", str(len(self.server.variant)))
+            self.end_headers()
+            return
         if self.path != "/member.webm" or self.headers.get("Cookie") != "test_session=yes":
             self.send_error(405)
             return
@@ -29,6 +35,13 @@ class Fixture(BaseHTTPRequestHandler):
         self.end_headers()
 
     def do_GET(self):
+        if self.path.split("?")[0] == "/variant.webm":
+            self.send_response(200)
+            self.send_header("Content-Type", "video/webm")
+            self.send_header("Content-Length", str(len(self.server.variant)))
+            self.end_headers()
+            self.wfile.write(self.server.variant)
+            return
         if self.path == "/signed-in":
             self.send_response(302)
             self.send_header("Set-Cookie", "test_session=yes; Path=/; HttpOnly; SameSite=Strict")
@@ -101,6 +114,9 @@ def main():
         site.media = subprocess.check_output([
             imageio_ffmpeg.get_ffmpeg_exe(), "-loglevel", "error", "-f", "lavfi",
             "-i", "color=c=blue:size=480x270:duration=1", "-c:v", "libvpx", "-f", "webm", "-"])
+        site.variant = subprocess.check_output([
+            imageio_ffmpeg.get_ffmpeg_exe(), "-loglevel", "error", "-f", "lavfi",
+            "-i", "color=c=green:size=640x360:duration=1", "-c:v", "libvpx", "-f", "webm", "-"])
         threading.Thread(target=site.serve_forever, daemon=True).start()
         stack.callback(site.shutdown)
         tmp = Path(stack.enter_context(tempfile.TemporaryDirectory()))
@@ -282,6 +298,94 @@ def main():
         assert offers.empty()
         expect(popup.locator("#preview")).to_be_hidden()
         print("PASS download restriction added after popup opened blocks Chrome login action")
+
+        media.bring_to_front()
+        video.evaluate("""v => new Promise(resolve => {
+          v.controlsList.remove('nodownload');
+          v.removeAttribute("src");
+          v.addEventListener("loadeddata", () => resolve(true), {once:true});
+          v.innerHTML = '<source src="/member.webm"><source src="/variant.webm" label="360p">' +
+            '<source src="/variant.webm"><source src="https://example.org/video.mp4">';
+          v.load();
+        })""")
+        popup.reload()
+        quality = popup.locator("#quality")
+        expect(quality).to_be_visible()
+        expect(quality.locator("option")).to_have_count(2)
+        quality.select_option("1")
+        expect(popup.locator("#resolution")).to_have_text("360p / WEBM")
+        expect(popup.locator("#filesize")).to_have_attribute("title", f"{len(site.variant)} bytes")
+        with media.expect_download() as saved:
+            save.click()
+        assert saved.value.path().read_bytes() == site.variant
+        assert offers.empty()
+        print("PASS native quality choice, exact size and selected bytes, duplicate and off-site filtering")
+        media.bring_to_front()
+        popup.reload()
+        quality.select_option("1")
+        video.evaluate("v => v.children[1].src='/fixture.webm'")
+        save.click()
+        expect(popup.locator("#access")).to_contain_text("page changed")
+        assert offers.empty()
+        print("PASS rejected stale video variant")
+        video.evaluate("""v => {
+          for (let i=1; i<=9; ++i) {
+            const s=document.createElement("source");
+            s.src="/variant.webm?quality="+i;
+            s.setAttribute("label", (i*120)+"p");
+            v.appendChild(s);
+          }
+        }""")
+        popup.reload()
+        expect(quality.locator("option")).to_have_count(12)
+        quality.select_option("11")
+        expect(popup.locator("#resolution")).to_have_text("1080p / WEBM")
+        expect(popup.locator("#filesize")).to_have_attribute("title", f"{len(site.variant)} bytes")
+        print("PASS native quality beyond initial eight, on-demand size")
+
+        # The extension popup is a regular tab in this test. Simulate only the
+        # public URL and desktop response, keeping the real content script.
+        media.goto(url)
+        media.bring_to_front()
+        expect(media.locator("video")).to_have_js_property("videoWidth", 480)
+        popup.reload()
+        expect(popup.locator("#access")).not_to_have_text("Checking this tab...")
+        popup.evaluate("""async () => {
+          const query = chrome.tabs.query.bind(chrome.tabs);
+          chrome.tabs.query = async options => (await query(options)).map(t=>({
+            ...t, url:"https://m.youtube.com/watch?v=testvideo01&list=private"
+          }));
+          window.calls = [];
+          chrome.runtime.sendMessage = async msg => {
+            calls.push(msg);
+            if(msg.type === "select") return "Sent to DEDM";
+            return {title:"Example",formats:[
+              {id:"one",label:"720p",bytes:null},
+              {id:"two",label:"1080p",bytes:1048576,estimated:true}
+            ]};
+          };
+          await inspectSite();
+        }""")
+        inspect = popup.locator("#inspect")
+        expect(inspect).to_be_visible()
+        assert popup.evaluate("calls.length") == 0
+        assert popup.evaluate("publicVideo('https://vimeo.com/123?token=no')") == "https://vimeo.com/123"
+        assert popup.evaluate("publicVideo('https://vimeo.com.example.org/123')") is None
+        public_url = "https://www.youtube.com/watch?v=testvideo01"
+        inspect.click()
+        public_choice = popup.locator("#public-quality")
+        expect(public_choice).to_be_visible()
+        assert popup.evaluate("calls") == [dict(type="formats", url=public_url)]
+        expect(public_choice.locator("option")).to_have_text(["720p - Size unknown", "1080p - ~1.0 MiB"])
+        public_choice.select_option("two")
+        popup.locator("#choose-format").click()
+        expect(popup.locator("#format-status")).to_have_text("Sent to DEDM")
+        assert popup.evaluate("calls[1]") == dict(type="select", url=public_url, id="two")
+        media.locator("video").evaluate("v => v.controlsList.add('nodownload')")
+        popup.locator("#choose-format").click()
+        expect(popup.locator("#format-status")).to_contain_text("Player or page changed")
+        assert popup.evaluate("calls.length") == 2
+        print("PASS mocked paired format check, URL minimization, explicit selection, restriction recheck")
 
         view = ctx.new_page()
         ui = (ROOT / "view.html").read_text("utf-8-sig").replace(

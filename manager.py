@@ -12,6 +12,7 @@ from pathlib import Path
 
 from engine import PROFILES, LIMITS, valid, retainable
 from bridge import listen
+from formats import public_page, safe_id
 
 ROOT = Path(__file__).resolve().parent
 SAVE = Path(os.environ.get("LOCALAPPDATA", Path.home())) / "DEDM" / "queue.json"
@@ -41,6 +42,7 @@ def worker(job, events):
 
 class Manager:
     def __init__(self, state=SAVE):
+        self._exporting = False
         self._state = state
         self._lock = threading.RLock()
         self._jobs, self._active = {}, set()
@@ -84,6 +86,18 @@ class Manager:
             self._connections = min(32, max(1, int(connections)))
             self._persist()
 
+    def export_media(self, kind, start, duration, compact):
+        from convert_ui import export_media
+        with self._lock:
+            if self._exporting or self._stop.is_set():
+                return "Wait for the current export to finish."
+            self._exporting = True
+        try:
+            return export_media(self._window, kind, start, duration, compact)
+        finally:
+            with self._lock:
+                self._exporting = False
+
     def choose(self):
         from webview import FileDialog
         paths = self._window.create_file_dialog(FileDialog.FOLDER)
@@ -106,20 +120,24 @@ class Manager:
     def extension(self):
         os.startfile(str(ROOT / "extension"))
 
-    def enqueue(self, links, profile, limit, subs, start):
+    def enqueue(self, links, profile, limit, subs, start, selection=None):
         urls = list(dict.fromkeys(u.strip() for u in links.splitlines() if u.strip()))
         if not 1 <= len(urls) <= 100 or not all(valid(u) for u in urls):
             return {"error": "Enter up to 100 HTTP(S) links, one per line. No login details."}
+        if selection and (not isinstance(selection, str) or len(urls) != 1 or
+                          not public_page(urls[0]) or profile != "Best video" or
+                          len(selection.split("+")) > 2 or not all(map(safe_id, selection.split("+")))):
+            return {"error": "Check the selected page and video format."}
         if profile not in PROFILES or limit not in LIMITS:
             return {"error": "Select a supported profile."}
         with self._lock:
-            known = {(j["url"], j["profile"], j["subs"]) for j in self._jobs.values()}
+            known = {(j["url"], j["profile"], j["subs"], j.get("selection")) for j in self._jobs.values()}
             count = 0
             for url in urls:
-                if (url, profile, subs) in known:
+                if (url, profile, subs, selection) in known:
                     continue
                 key = uuid.uuid4().hex[:12]
-                self._jobs[key] = dict(key=key, connections=self._connections, url=url, profile=profile, limit=limit, subs=bool(subs),
+                self._jobs[key] = dict(key=key, selection=selection, connections=self._connections, url=url, profile=profile, limit=limit, subs=bool(subs),
                                        stage="Scheduled" if start > time.time() else "Queued",
                                        start=start, folder=str(self._dest / key))
                 count += 1
@@ -201,6 +219,9 @@ class Manager:
 
     def _closing(self):
         with self._lock:
+            if self._exporting:
+                self._error = "Wait for media export to finish before closing."
+                return False
             if self._active or any(j["stage"] in ("Queued", "Scheduled") for j in self._jobs.values()):
                 self._error = "Pause all jobs or wait for processing to finish before closing."
                 return False

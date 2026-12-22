@@ -57,6 +57,19 @@ with sync_playwright() as pw:
     page.keyboard.press("Control+n")
     page.select_option("#profile", "Up to 4320p")
     assert page.locator("#add").is_visible()
+    page.keyboard.press("Escape")
+    page.evaluate("""() => {
+        const api=window.pywebview.api, original=api.snapshot;
+        const offers=[{url:"https://vimeo.com/123",selection:"137+140",label:"1080p"}];
+        api.snapshot=()=>({...original(),offers:offers.splice(0)});
+        api.enqueue=(...args)=>{window.confirmed=args;return {added:1,skipped:0}};
+    }""")
+    page.wait_for_selector("#selectedFormat", timeout=4000)
+    assert "1080p" in page.locator("#selectedFormat").inner_text()
+    assert page.is_disabled("#profile")
+    assert not page.evaluate("window.confirmed")
+    page.click("#submit")
+    assert page.evaluate("window.confirmed[5]")== "137+140"
     assert not errors, errors
     browser.close()
     print("PASS: 3 viewports, category filters, compact rows, sort, search, shortcuts and 4320p selection")

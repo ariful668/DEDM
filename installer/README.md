@@ -1,14 +1,13 @@
-# DEDM Windows setup
+# Windows x64 standalone installer
 
-Download the x64 installer from [GitHub Releases](https://github.com/ariful668/DEDM/releases). This preview is unsigned. Check the SHA-256 against the release notes. Respect Windows security warnings. You can also build from reviewed source.
+Download the unsigned preview from [GitHub Releases](https://github.com/ariful668/DEDM/releases). Verify its SHA-256 against the release notes. Respect Windows security warnings.
 
-Requires 64-bit Windows, .NET Framework 4.8, Python 3.12 x64 with the Windows Python Launcher, WebView2 Runtime and internet access. Run as a regular user. Setup installs to `%LOCALAPPDATA%\Programs\DEDM\2.0.0-beta.1`, creates a virtual environment and adds a Start menu shortcut. It downloads the pinned Python packages from PyPI. Build dependencies for source distributions may also be fetched by pip. There is no bundled browser, Python or FFmpeg redistribution in the installer.
+The offline installer requires .NET Framework 4.8 and the app uses the Edge WebView2 Runtime. Installation extracts an isolated CPython runtime, pinned packages, the desktop app and the unpacked browser extension to `%LOCALAPPDATA%\Programs\DEDM\2.0.0-beta.2`. A per-user Start menu shortcut is added. No system Python, pip or administrator access is needed. The installer refuses to overwrite an existing version directory.
 
-Load the optional extension from the installed `extension` directory as described in the project README. Existing downloads and queue settings are separate. Existing installation directories are never overwritten.
+FFmpeg is optional for direct file transfers. On the first media job DEDM downloads the pinned Windows wheel from PyPI, verifies its SHA-256 and extracts the media tool into runtime/tools. Keep internet access available for this step. The FFmpeg executable is not redistributed in the installer. Third-party runtime licenses are included under runtime and runtime/packages.
 
-To uninstall, close DEDM, remove its extension from the browser if installed, and remove the versioned install directory and Start menu shortcut. Keep your downloads. An interrupted setup can leave a partial directory. Move that directory aside before retrying.
+To uninstall, close DEDM, remove the unpacked extension, then remove the version directory and its shortcut. Keep any downloads and shared queue you want to preserve.
 
 ## Build and test
 
-Run `./installer/build.ps1` from PowerShell with the .NET Framework C# compiler installed. The installer is written to `installer/build`. Running the installer with `--test` in a fresh temporary directory performs the same installation with a local shortcut under `DEDM test install` and no user prompts. This mode still downloads dependencies.
-
+On a build machine with 64-bit Python 3.12, the Windows Python Launcher, pip, .NET Framework 4.8 and internet access, run `./installer/build.ps1`. It packages the pinned embeddable Python archive from python.org and dependencies from windows.lock. Run the resulting EXE with `--test` in a new directory to install there with a local shortcut. The test mode has no prompts and does not modify Start. From inside the resulting DEDM test install directory, run runtime/python.exe -I with the absolute path to installer/test_install.py to check isolated runtime paths, hidden WebView2 startup and the desktop bridge.
